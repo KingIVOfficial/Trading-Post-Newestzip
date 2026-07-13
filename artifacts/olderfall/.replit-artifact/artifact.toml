@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Olderfall Trading Post"
+version = "1.0.0"
+id = "artifacts/olderfall"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21020
+
+[services.development]
+run = "pnpm --filter @workspace/olderfall run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/olderfall", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/olderfall/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21020"
+BASE_PATH = "/"

@@ -1,36 +1,382 @@
-openapi: 3.1.0
+openapi: 3.0.3
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
-  title: Api
-  version: 0.1.0
-  description: API specification
+  title: api
+  version: 1.0.0
 servers:
   - url: /api
-    description: Base API path
-tags:
-  - name: health
-    description: Health operations
+
 paths:
   /healthz:
     get:
-      operationId: healthCheck
-      tags: [health]
+      operationId: getHealth
       summary: Health check
-      description: Returns server health status
       responses:
-        "200":
-          description: Healthy
+        '200':
+          description: OK
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/HealthStatus"
+                $ref: '#/components/schemas/HealthStatus'
+
+  /inventory:
+    get:
+      operationId: getInventory
+      summary: Fetch on-chain inventory for a wallet
+      parameters:
+        - name: wallet
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of inventory items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InventoryItem'
+
+  /listings:
+    get:
+      operationId: getListings
+      summary: Get all active listings
+      parameters:
+        - name: openForTrade
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sellerWallet
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of listings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Listing'
+    post:
+      operationId: createListing
+      summary: Create a new listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateListingInput'
+      responses:
+        '201':
+          description: Created listing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+
+  /listings/{id}:
+    get:
+      operationId: getListing
+      summary: Get a listing by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Single listing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+        '404':
+          description: Not found
+
+  /offers:
+    get:
+      operationId: getOffers
+      summary: Get offers for a listing (only for seller)
+      parameters:
+        - name: listingId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: requesterWallet
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of offers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Offer'
+        '403':
+          description: Forbidden – requester is not the listing seller
+    post:
+      operationId: createOffer
+      summary: Create an offer on a listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOfferInput'
+      responses:
+        '201':
+          description: Created offer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+
+  /offers/{id}/accept:
+    patch:
+      operationId: acceptOffer
+      summary: Accept an offer (seller only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptOfferInput'
+      responses:
+        '200':
+          description: Offer accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '403':
+          description: Forbidden – requester is not the listing seller
+        '404':
+          description: Not found
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required:
+        - status
       properties:
         status:
           type: string
-      required:
-        - status
 
+    Attribute:
+      type: object
+      required:
+        - trait_type
+        - value
+      properties:
+        trait_type:
+          type: string
+        value:
+          type: string
+
+    InventoryItem:
+      type: object
+      required:
+        - contractAddress
+        - tokenId
+        - category
+        - name
+        - image
+        - quantity
+      properties:
+        contractAddress:
+          type: string
+        tokenId:
+          type: string
+        category:
+          type: string
+          enum: [fallen, armor, weapon, booster]
+        name:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attribute'
+        quantity:
+          type: integer
+
+    Listing:
+      type: object
+      required:
+        - id
+        - sellerWallet
+        - contractAddress
+        - tokenId
+        - category
+        - name
+        - image
+        - quantity
+        - openForTrade
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+        sellerWallet:
+          type: string
+        contractAddress:
+          type: string
+        tokenId:
+          type: string
+        category:
+          type: string
+          enum: [fallen, armor, weapon, booster]
+        name:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attribute'
+        quantity:
+          type: integer
+        price:
+          type: string
+        currency:
+          type: string
+        sellNowPrice:
+          type: string
+        openForTrade:
+          type: boolean
+        seeking:
+          type: string
+        tradeNotes:
+          type: string
+        status:
+          type: string
+          enum: [active, completed, cancelled]
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateListingInput:
+      type: object
+      required:
+        - sellerWallet
+        - contractAddress
+        - tokenId
+        - category
+        - name
+        - image
+        - quantity
+        - openForTrade
+      properties:
+        sellerWallet:
+          type: string
+        contractAddress:
+          type: string
+        tokenId:
+          type: string
+        category:
+          type: string
+          enum: [fallen, armor, weapon, booster]
+        name:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attribute'
+        quantity:
+          type: integer
+        price:
+          type: string
+        currency:
+          type: string
+        sellNowPrice:
+          type: string
+        openForTrade:
+          type: boolean
+        seeking:
+          type: string
+        tradeNotes:
+          type: string
+
+    Offer:
+      type: object
+      required:
+        - id
+        - listingId
+        - offererWallet
+        - createdAt
+      properties:
+        id:
+          type: string
+        listingId:
+          type: string
+        offererWallet:
+          type: string
+        offerText:
+          type: string
+        offerItems:
+          type: string
+        offerPrice:
+          type: string
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateOfferInput:
+      type: object
+      required:
+        - listingId
+        - offererWallet
+      properties:
+        listingId:
+          type: string
+        offererWallet:
+          type: string
+        offerText:
+          type: string
+        offerItems:
+          type: string
+        offerPrice:
+          type: string
+
+    AcceptOfferInput:
+      type: object
+      required:
+        - sellerWallet
+      properties:
+        sellerWallet:
+          type: string

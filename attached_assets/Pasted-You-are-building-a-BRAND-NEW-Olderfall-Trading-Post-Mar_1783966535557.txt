@@ -1,0 +1,309 @@
+You are building a BRAND NEW Olderfall Trading Post + Marketplace app from scratch.
+
+Goal:
+Create a full-stack web app (frontend + backend) that includes:
+- Paste-wallet login (NO OAuth, NO auto-detect)
+- Automatic on-chain inventory fetching (ERC-721 + ERC-1155)
+- Automatic metadata (images, stats, rarity, attributes)
+- A complete Marketplace system (Buy Now, Sell Now, Make Offer, Accept Offer)
+- A complete Trading Post system (Open for Trade, Seeking, Offers, Accept Offer)
+- Separate UIs for Marketplace and Trading Post
+- Unified navigation across the entire app
+- Unified backend for listings, offers, inventory
+- Clean, modular, fully wired architecture
+
+Use React + Node/Express (recommended). Ask me for RPC_URL and INDEXER_API_KEY when needed.
+
+====================================================
+= 0. ABSOLUTE RULES                                =
+====================================================
+
+- DO NOT use Sequence OAuth.
+- DO NOT auto-detect wallets.
+- DO NOT create guest wallets or fallback wallets.
+- The ONLY identity is the pasted wallet address.
+- All inventory must be fetched from on-chain ERC-721 and ERC-1155 contracts.
+- All metadata must be fetched from tokenURI / uri JSON files.
+
+====================================================
+= 1. CONTRACTS & CATEGORIES                        =
+====================================================
+
+ALL Fallens are ERC-721.
+
+ERC-721 (Fallens):
+- N3mus:    0x23ef7410de229c0de688cff3af0a1e9ec615275e
+- Elf:      0x918da69d9abde0a93906c9f64d821193e9731c1f
+- Vamp:     0x4c605d861f86038ec42dd5863e9cede5a181550e
+- MoonBeam: 0x502042347a577732704b8a16570d808ebbbb58d6
+- Nova:     0xf7237dd1abb9d0dde32f070a5cd0673d0005b430
+- Skale:    0x866fd3556a2c714af32945a0c69a7c6f70fe25be
+
+ERC-721 (Armor):
+- Armor: 0x50051304a13eebf1fa62d22858e8f62fac47d91f
+
+ERC-1155 (Weapons + Boosters):
+- Weapons:  0x96fc7d0d7d1b39eeefec13f8fcc351d1bc3bdd51
+- Boosters: 0xb789d2fdab55cf95cbdc2a1a39d7ff146355e68b
+
+Categories:
+- "fallen"
+- "armor"
+- "weapon"
+- "booster"
+
+====================================================
+= 2. ENVIRONMENT VARIABLES                          =
+====================================================
+
+Create environment variables:
+- RPC_URL
+- INDEXER_API_KEY
+
+Ask me to fill these in when needed.
+
+====================================================
+= 3. WALLET PASTE LOGIN                            =
+====================================================
+
+Frontend:
+- Create "Connect Wallet" page.
+- User pastes their in-game wallet address.
+- Validate:
+  - Must start with "0x"
+  - Must be 42 characters long.
+- Store walletAddress in global state.
+- Navigate to "My Inventory".
+
+====================================================
+= 4. INVENTORY FETCHING SERVICE                    =
+====================================================
+
+Backend:
+Create unified inventory service:
+
+A) ERC-721 (Fallens + Armor)
+- Use indexer API to get tokenIds owned by wallet.
+- For each tokenId:
+  - tokenURI(tokenId)
+  - Fetch metadata JSON
+  - Extract name, description, image, attributes
+- Map contract → category
+
+Return:
+{
+  contractAddress,
+  tokenId,
+  category,
+  name,
+  description,
+  image,
+  attributes,
+  quantity: 1
+}
+
+B) ERC-1155 (Weapons + Boosters)
+- For each tokenId:
+  - balanceOf(wallet, tokenId)
+  - If > 0:
+    - uri(tokenId)
+    - Fetch metadata JSON
+- Map contract → category
+
+Return:
+{
+  contractAddress,
+  tokenId,
+  category: "weapon" | "booster",
+  name,
+  description,
+  image,
+  attributes,
+  quantity
+}
+
+C) Unified endpoint:
+- GET /inventory?wallet=0x...
+- Combine ERC-721 + ERC-1155 items.
+
+====================================================
+= 5. "MY INVENTORY" PAGE                           =
+====================================================
+
+Frontend:
+- Fetch inventory.
+- Display items in a grid.
+- Each item has:
+  - Image
+  - Name
+  - Category
+  - Stats
+  - Quantity
+  - "Create Listing" button
+
+====================================================
+= 6. LISTING CREATION (AUTO-FILLED)                =
+====================================================
+
+Frontend:
+"Create Listing" modal must include:
+
+Auto-filled:
+- image
+- name
+- category
+- contractAddress
+- tokenId
+- quantity
+- attributes
+
+User inputs:
+- price (optional)
+- currency (optional)
+- sellNowPrice (optional)
+- openForTrade (boolean)
+- seeking (string: what items they want)
+- tradeNotes (optional)
+
+Backend:
+POST /listings
+Save:
+{
+  id,
+  sellerWallet,
+  contractAddress,
+  tokenId,
+  category,
+  name,
+  description,
+  image,
+  attributes,
+  quantity,
+  price,
+  currency,
+  sellNowPrice,
+  openForTrade,
+  seeking,
+  tradeNotes,
+  status: "active",
+  createdAt
+}
+
+====================================================
+= 7. OFFER SYSTEM (CRITICAL)                       =
+====================================================
+
+Backend Offer model:
+{
+  id,
+  listingId,
+  offererWallet,
+  offerText,
+  offerItems,
+  offerPrice,
+  createdAt
+}
+
+Endpoints:
+- POST /offers
+- GET /offers?listingId=...
+  - MUST return offers ONLY if requesterWallet === listing.sellerWallet
+- PATCH /offers/:id/accept
+  - Marks listing as "completed"
+  - Marks offer as "accepted"
+
+Frontend:
+- Listing detail page:
+  - If NOT owner:
+    - Show "Make Offer" button
+  - If owner:
+    - Show "View Offers"
+    - Show "Accept Offer" button inside each offer
+
+Unlimited offers allowed.
+
+====================================================
+= 8. MARKETPLACE PAGE                              =
+====================================================
+
+Frontend:
+- GET /listings
+- Display:
+  - image
+  - name
+  - category
+  - price
+  - sellNowPrice
+  - seller wallet (shortened)
+- Clicking listing opens detail view.
+
+Detail view:
+- Full metadata
+- If sellNowPrice exists → "Buy Now"
+- If user is NOT seller → "Make Offer"
+- If user IS seller → "View Offers" + "Accept Offer"
+
+====================================================
+= 9. TRADING POST PAGE                             =
+====================================================
+
+Frontend:
+- GET /listings
+- Filter listings where openForTrade = true
+- Display:
+  - image
+  - name
+  - category
+  - seeking
+  - tradeNotes
+  - seller wallet
+- Clicking listing opens detail view.
+
+Detail view:
+- If openForTrade:
+  - Show seeking text
+  - Show tradeNotes
+  - Show "Make Offer"
+- If owner:
+  - Show "View Offers"
+  - Show "Accept Offer"
+
+====================================================
+= 10. NAVIGATION                                    =
+====================================================
+
+Frontend:
+Top-level navigation:
+- Connect Wallet
+- My Inventory
+- Marketplace
+- Trading Post
+
+====================================================
+= 11. CLEANUP                                      =
+====================================================
+
+REMOVE:
+- Sequence OAuth
+- Fallback wallets
+- Auto-detected wallets
+- Any old login logic
+- Any code not based on pasted wallet
+
+====================================================
+= 12. FINAL CHECK                                  =
+====================================================
+
+After building:
+- Test with a real wallet.
+- Confirm:
+  - Inventory loads correctly.
+  - Metadata displays correctly.
+  - Listings create correctly.
+  - Offers work.
+  - Accept Offer works.
+  - Marketplace works.
+  - Trading Post works.
+
+Build this entire app now, end-to-end, using the above spec.
+Ask me for RPC_URL and INDEXER_API_KEY when needed.
