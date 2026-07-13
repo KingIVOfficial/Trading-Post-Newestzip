@@ -1,15 +1,15 @@
-# [Project name]
+# Trading Post
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A marketplace API for trading NFT/digital assets (listings, offers, inventory) built on Express 5 + PostgreSQL.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — build and run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `DATABASE_URL` (runtime-managed by Replit), `PORT=5000`
 
 ## Stack
 
@@ -22,15 +22,19 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/api-server/src/routes/` — API route handlers (listings, offers, inventory, health)
+- `lib/db/src/schema/` — Drizzle schema (source of truth for DB shape)
+- `lib/api-zod/src/generated/` — generated Zod types from OpenAPI spec
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- pnpm workspaces monorepo: `artifacts/*` for runnable services, `lib/*` for shared packages
+- API types generated from OpenAPI spec via Orval — edit the spec, then run codegen
+- Drizzle push (not migrations) used for dev schema changes; Replit Publish handles prod schema diffs
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+A backend API for a digital-asset trading post: sellers can list NFTs/items, buyers can browse inventory and make offers.
 
 ## User preferences
 
@@ -38,7 +42,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- The API server requires `PORT` env var; set to 5000 in Replit shared env
+- `DATABASE_URL` is runtime-managed by Replit — do not set it manually
+- Run `pnpm --filter @workspace/db run push` after any schema changes in `lib/db/src/schema/`
 
 ## Pointers
 
