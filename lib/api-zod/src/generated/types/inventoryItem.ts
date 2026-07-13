@@ -6,11 +6,13 @@
  */
 import type { Attribute } from './attribute';
 import type { InventoryItemCategory } from './inventoryItemCategory';
+import type { InventoryItemChain } from './inventoryItemChain';
 
 export interface InventoryItem {
   contractAddress: string;
   tokenId: string;
   category: InventoryItemCategory;
+  chain?: InventoryItemChain;
   name: string;
   description?: string;
   image: string;

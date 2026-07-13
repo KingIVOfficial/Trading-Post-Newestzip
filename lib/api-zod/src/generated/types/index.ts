@@ -16,6 +16,7 @@ export * from './getOffersParams';
 export * from './healthStatus';
 export * from './inventoryItem';
 export * from './inventoryItemCategory';
+export * from './inventoryItemChain';
 export * from './listing';
 export * from './listingCategory';
 export * from './listingStatus';

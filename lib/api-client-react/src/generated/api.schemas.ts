@@ -17,16 +17,31 @@ export type InventoryItemCategory = typeof InventoryItemCategory[keyof typeof In
 
 
 export const InventoryItemCategory = {
-  fallen: 'fallen',
+  elf_fallen: 'elf_fallen',
+  vamp_fallen: 'vamp_fallen',
   armor: 'armor',
   weapon: 'weapon',
+  n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
+  nova_fallen: 'nova_fallen',
+  skale_fallen: 'skale_fallen',
+} as const;
+
+export type InventoryItemChain = typeof InventoryItemChain[keyof typeof InventoryItemChain];
+
+
+export const InventoryItemChain = {
+  polygon: 'polygon',
+  moonbeam: 'moonbeam',
+  arbitrum_nova: 'arbitrum_nova',
+  skale: 'skale',
 } as const;
 
 export interface InventoryItem {
   contractAddress: string;
   tokenId: string;
   category: InventoryItemCategory;
+  chain?: InventoryItemChain;
   name: string;
   description?: string;
   image: string;
@@ -38,10 +53,14 @@ export type ListingCategory = typeof ListingCategory[keyof typeof ListingCategor
 
 
 export const ListingCategory = {
-  fallen: 'fallen',
+  elf_fallen: 'elf_fallen',
+  vamp_fallen: 'vamp_fallen',
   armor: 'armor',
   weapon: 'weapon',
+  n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
+  nova_fallen: 'nova_fallen',
+  skale_fallen: 'skale_fallen',
 } as const;
 
 export type ListingStatus = typeof ListingStatus[keyof typeof ListingStatus];
@@ -78,10 +97,14 @@ export type CreateListingInputCategory = typeof CreateListingInputCategory[keyof
 
 
 export const CreateListingInputCategory = {
-  fallen: 'fallen',
+  elf_fallen: 'elf_fallen',
+  vamp_fallen: 'vamp_fallen',
   armor: 'armor',
   weapon: 'weapon',
+  n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
+  nova_fallen: 'nova_fallen',
+  skale_fallen: 'skale_fallen',
 } as const;
 
 export interface CreateListingInput {

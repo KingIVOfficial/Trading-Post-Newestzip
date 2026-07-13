@@ -9,8 +9,12 @@ export type CreateListingInputCategory = typeof CreateListingInputCategory[keyof
 
 
 export const CreateListingInputCategory = {
-  fallen: 'fallen',
+  elf_fallen: 'elf_fallen',
+  vamp_fallen: 'vamp_fallen',
   armor: 'armor',
   weapon: 'weapon',
+  n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
+  nova_fallen: 'nova_fallen',
+  skale_fallen: 'skale_fallen',
 } as const;

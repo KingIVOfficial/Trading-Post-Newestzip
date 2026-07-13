@@ -2,7 +2,7 @@ import { Link } from 'wouter';
 import { Listing } from '@workspace/api-client-react';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { formatAddress } from '@/lib/utils';
+import { formatAddress, categoryLabel, chainLabel, CHAIN_COLORS } from '@/lib/utils';
 import { Coins, GitCompareArrows } from 'lucide-react';
 
 export function ListingCard({ listing, variant = 'market' }: { listing: Listing, variant?: 'market' | 'trade' }) {
@@ -23,7 +23,7 @@ export function ListingCard({ listing, variant = 'market' }: { listing: Listing,
           />
           <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
             <Badge variant={listing.category as any} className="shadow-lg backdrop-blur-md bg-background/80">
-              {listing.category}
+              {categoryLabel(listing.category)}
             </Badge>
             {listing.openForTrade && !isTrade && (
               <Badge variant="outline" className="shadow-lg backdrop-blur-md bg-background/80 border-primary/30 text-primary flex items-center gap-1">

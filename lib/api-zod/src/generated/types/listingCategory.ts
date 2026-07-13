@@ -9,8 +9,12 @@ export type ListingCategory = typeof ListingCategory[keyof typeof ListingCategor
 
 
 export const ListingCategory = {
-  fallen: 'fallen',
+  elf_fallen: 'elf_fallen',
+  vamp_fallen: 'vamp_fallen',
   armor: 'armor',
   weapon: 'weapon',
+  n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
+  nova_fallen: 'nova_fallen',
+  skale_fallen: 'skale_fallen',
 } as const;

@@ -14,10 +14,19 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-destructive/20 text-destructive hover:bg-destructive/30",
         outline: "text-foreground",
-        fallen: "border-purple-500/50 bg-purple-500/10 text-purple-300",
-        armor: "border-blue-500/50 bg-blue-500/10 text-blue-300",
-        weapon: "border-red-500/50 bg-red-500/10 text-red-300",
-        booster: "border-green-500/50 bg-green-500/10 text-green-300",
+        // ── Polygon Fallens ──────────────────────────────────────────────
+        elf_fallen:  "border-violet-500/50 bg-violet-500/10 text-violet-300",
+        vamp_fallen: "border-rose-500/50  bg-rose-500/10  text-rose-300",
+        // ── Moonbeam ─────────────────────────────────────────────────────
+        n3mus_fallen:"border-cyan-500/50  bg-cyan-500/10  text-cyan-300",
+        booster:     "border-green-500/50 bg-green-500/10 text-green-300",
+        // ── Arbitrum Nova ────────────────────────────────────────────────
+        nova_fallen: "border-orange-500/50 bg-orange-500/10 text-orange-300",
+        // ── SKALE ────────────────────────────────────────────────────────
+        skale_fallen:"border-teal-500/50  bg-teal-500/10  text-teal-300",
+        // ── Polygon gear ─────────────────────────────────────────────────
+        armor:       "border-blue-500/50  bg-blue-500/10  text-blue-300",
+        weapon:      "border-red-500/50   bg-red-500/10   text-red-300",
       },
     },
     defaultVariants: {

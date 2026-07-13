@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useWallet } from '@/contexts/WalletContext';
 import { InventoryItem, useCreateListing, getGetInventoryQueryKey } from '@workspace/api-client-react';
+import { categoryLabel } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -124,7 +125,7 @@ export function CreateListingModal({ item }: { item: InventoryItem }) {
               <img src={item.image} alt="" className="w-16 h-16 object-cover rounded-sm border border-border" />
               <div>
                 <h4 className="font-serif font-bold text-primary">{item.name}</h4>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">{item.category}</p>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">{categoryLabel(item.category)}</p>
               </div>
             </div>
 

@@ -1,0 +1,127 @@
+import { ethers } from "ethers";
+
+// ─── Chain definitions ────────────────────────────────────────────────────────
+
+export type ChainId = "polygon" | "moonbeam" | "arbitrum_nova" | "skale";
+
+export interface ChainConfig {
+  id: ChainId;
+  chainId: number; // EVM chain ID (used by Etherscan API v2)
+  rpcUrl: string;
+  useIndexer: boolean; // false → RPC-only (SKALE)
+}
+
+export const CHAINS: Record<ChainId, ChainConfig> = {
+  polygon: {
+    id: "polygon",
+    chainId: 137,
+    rpcUrl: "https://polygon-rpc.com",
+    useIndexer: true,
+  },
+  moonbeam: {
+    id: "moonbeam",
+    chainId: 1284,
+    rpcUrl: "https://rpc.api.moonbeam.network",
+    useIndexer: true,
+  },
+  arbitrum_nova: {
+    id: "arbitrum_nova",
+    chainId: 42170,
+    rpcUrl: "https://nova.arbitrum.io/rpc",
+    useIndexer: true,
+  },
+  skale: {
+    id: "skale",
+    chainId: 1482601649,
+    rpcUrl: "https://mainnet.skalenodes.com/v1/green-giddy-ghost",
+    useIndexer: false, // RPC-only — no Etherscan for SKALE
+  },
+};
+
+// ─── Item categories ──────────────────────────────────────────────────────────
+
+export type ItemCategory =
+  | "elf_fallen"
+  | "vamp_fallen"
+  | "armor"
+  | "weapon"
+  | "n3mus_fallen"
+  | "booster"
+  | "nova_fallen"
+  | "skale_fallen";
+
+export type TokenStandard = "ERC721" | "ERC1155";
+
+export interface ContractConfig {
+  category: ItemCategory;
+  standard: TokenStandard;
+  chain: ChainId;
+}
+
+// ─── Contract registry ────────────────────────────────────────────────────────
+// All keys are lowercase to match Ethereum address normalisation.
+
+export const CONTRACT_REGISTRY: Record<string, ContractConfig> = {
+  // ── Polygon ────────────────────────────────────────────────────────────────
+  "0x918da69d9abde0a93906c9f64d821193e9731c1f": {
+    category: "elf_fallen",
+    standard: "ERC721",
+    chain: "polygon",
+  },
+  "0x4c605d861f86038ec42dd5863e9cede5a181550e": {
+    category: "vamp_fallen",
+    standard: "ERC721",
+    chain: "polygon",
+  },
+  "0x50051304a13eebf1fa62d22858e8f62fac47d91f": {
+    category: "armor",
+    standard: "ERC721",
+    chain: "polygon",
+  },
+  "0x96fc7d0d7d1b39eeefec13f8fcc351d1bc3bdd51": {
+    category: "weapon",
+    standard: "ERC1155",
+    chain: "polygon",
+  },
+
+  // ── Moonbeam ───────────────────────────────────────────────────────────────
+  "0x23ef7410de229c0de688cff3af0a1e9ec615275e": {
+    category: "n3mus_fallen",
+    standard: "ERC721",
+    chain: "moonbeam",
+  },
+  "0xb789d2fdab55cf95cbdc2a1a39d7ff146355e68b": {
+    category: "booster",
+    standard: "ERC1155",
+    chain: "moonbeam",
+  },
+
+  // ── Arbitrum Nova ──────────────────────────────────────────────────────────
+  "0xf7237dd1abb9d0dde32f070a5cd0673d0005b430": {
+    category: "nova_fallen",
+    standard: "ERC721",
+    chain: "arbitrum_nova",
+  },
+
+  // ── SKALE Nebula Gaming ────────────────────────────────────────────────────
+  "0x866fd3556a2c714af32945a0c69a7c6f70fe25be": {
+    category: "skale_fallen",
+    standard: "ERC721",
+    chain: "skale",
+  },
+};
+
+// ─── Shared provider cache ────────────────────────────────────────────────────
+// One JsonRpcProvider per chain, reused across requests.
+
+const _providers = new Map<ChainId, ethers.JsonRpcProvider>();
+
+export function getProvider(chainId: ChainId): ethers.JsonRpcProvider {
+  if (!_providers.has(chainId)) {
+    _providers.set(
+      chainId,
+      new ethers.JsonRpcProvider(CHAINS[chainId].rpcUrl),
+    );
+  }
+  return _providers.get(chainId)!;
+}

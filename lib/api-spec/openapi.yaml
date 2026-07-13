@@ -212,7 +212,10 @@ components:
           type: string
         category:
           type: string
-          enum: [fallen, armor, weapon, booster]
+          enum: [elf_fallen, vamp_fallen, armor, weapon, n3mus_fallen, booster, nova_fallen, skale_fallen]
+        chain:
+          type: string
+          enum: [polygon, moonbeam, arbitrum_nova, skale]
         name:
           type: string
         description:
@@ -251,7 +254,7 @@ components:
           type: string
         category:
           type: string
-          enum: [fallen, armor, weapon, booster]
+          enum: [elf_fallen, vamp_fallen, armor, weapon, n3mus_fallen, booster, nova_fallen, skale_fallen]
         name:
           type: string
         description:
@@ -303,7 +306,7 @@ components:
           type: string
         category:
           type: string
-          enum: [fallen, armor, weapon, booster]
+          enum: [elf_fallen, vamp_fallen, armor, weapon, n3mus_fallen, booster, nova_fallen, skale_fallen]
         name:
           type: string
         description:

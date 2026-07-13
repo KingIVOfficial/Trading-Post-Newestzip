@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CreateListingModal } from '@/components/CreateListingModal';
+import { categoryLabel, chainLabel, CHAIN_COLORS } from '@/lib/utils';
 
 export default function Inventory() {
   const { walletAddress } = useWallet();
@@ -66,10 +67,15 @@ export default function Inventory() {
                     target.src = 'https://placehold.co/400x400/1a1a1a/daa520?text=Relic';
                   }}
                 />
-                <div className="absolute top-2 right-2">
+                <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
                   <Badge variant={item.category as any} className="shadow-lg backdrop-blur-md bg-background/80">
-                    {item.category}
+                    {categoryLabel(item.category)}
                   </Badge>
+                  {(item as any).chain && (
+                    <span className={`text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-sm border bg-background/80 backdrop-blur-md ${CHAIN_COLORS[(item as any).chain] ?? 'border-border text-muted-foreground'}`}>
+                      {chainLabel((item as any).chain)}
+                    </span>
+                  )}
                 </div>
                 <div className="absolute bottom-2 left-2 px-2 py-1 bg-background/80 backdrop-blur-md rounded-sm text-xs font-mono border border-border">
                   x{item.quantity}
