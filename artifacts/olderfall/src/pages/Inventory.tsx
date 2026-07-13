@@ -71,9 +71,9 @@ export default function Inventory() {
                   <Badge variant={item.category as any} className="shadow-lg backdrop-blur-md bg-background/80">
                     {categoryLabel(item.category)}
                   </Badge>
-                  {(item as any).chain && (
-                    <span className={`text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-sm border bg-background/80 backdrop-blur-md ${CHAIN_COLORS[(item as any).chain] ?? 'border-border text-muted-foreground'}`}>
-                      {chainLabel((item as any).chain)}
+                  {item.chain && (
+                    <span className={`text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-sm border bg-background/80 backdrop-blur-md ${CHAIN_COLORS[item.chain] ?? 'border-border text-muted-foreground'}`}>
+                      {chainLabel(item.chain)}
                     </span>
                   )}
                 </div>

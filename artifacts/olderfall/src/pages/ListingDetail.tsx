@@ -44,7 +44,6 @@ export default function ListingDetail() {
       title: "Transaction Initiated",
       description: "Approve the transaction in your wallet to complete the purchase.",
     });
-    // Off-chain mock
   };
 
   const handleAcceptOffer = (offerId: string) => {
@@ -146,9 +145,25 @@ export default function ListingDetail() {
                 <span className="text-muted-foreground">Token ID:</span>
                 <span>{listing.tokenId}</span>
               </div>
-              <div className="flex justify-between items-center pt-1 border-t border-border/50">
-                <span className="text-muted-foreground">Category:</span>
-                <span className="text-foreground font-sans">{categoryLabel(listing.category)}</span>
+              <div className="pt-1 mt-1 border-t border-border/50 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">Category:</span>
+                  <span className="font-sans">{categoryLabel(listing.category)}</span>
+                </div>
+                {listing.chain && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Chain:</span>
+                    <span className={`font-sans text-xs px-1.5 py-0.5 rounded-sm border ${CHAIN_COLORS[listing.chain] ?? 'border-border text-foreground'}`}>
+                      {chainLabel(listing.chain)}
+                    </span>
+                  </div>
+                )}
+                {listing.tokenStandard && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Standard:</span>
+                    <span className="font-sans text-xs">{listing.tokenStandard}</span>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

@@ -6,7 +6,9 @@
  */
 import type { Attribute } from './attribute';
 import type { ListingCategory } from './listingCategory';
+import type { ListingChain } from './listingChain';
 import type { ListingStatus } from './listingStatus';
+import type { ListingTokenStandard } from './listingTokenStandard';
 
 export interface Listing {
   id: string;
@@ -14,6 +16,8 @@ export interface Listing {
   contractAddress: string;
   tokenId: string;
   category: ListingCategory;
+  chain?: ListingChain;
+  tokenStandard?: ListingTokenStandard;
   name: string;
   description?: string;
   image: string;

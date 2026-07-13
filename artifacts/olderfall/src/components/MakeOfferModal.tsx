@@ -64,7 +64,6 @@ export function MakeOfferModal({ listing }: { listing: Listing }) {
         setOpen(false);
         form.reset();
         
-        // Invalidate offers query to show the new offer if viewing
         queryClient.invalidateQueries({
           queryKey: getGetOffersQueryKey({ listingId: listing.id, requesterWallet: walletAddress })
         });

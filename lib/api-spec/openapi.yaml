@@ -202,6 +202,8 @@ components:
         - contractAddress
         - tokenId
         - category
+        - chain
+        - tokenStandard
         - name
         - image
         - quantity
@@ -216,6 +218,11 @@ components:
         chain:
           type: string
           enum: [polygon, moonbeam, arbitrum_nova, skale]
+        tokenStandard:
+          type: string
+          enum: [ERC721, ERC1155]
+        metadataURI:
+          type: string
         name:
           type: string
         description:
@@ -255,6 +262,12 @@ components:
         category:
           type: string
           enum: [elf_fallen, vamp_fallen, armor, weapon, moonbeam_fallen, n3mus_fallen, booster, nova_fallen, skale_fallen]
+        chain:
+          type: string
+          enum: [polygon, moonbeam, arbitrum_nova, skale]
+        tokenStandard:
+          type: string
+          enum: [ERC721, ERC1155]
         name:
           type: string
         description:

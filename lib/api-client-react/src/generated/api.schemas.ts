@@ -38,11 +38,21 @@ export const InventoryItemChain = {
   skale: 'skale',
 } as const;
 
+export type InventoryItemTokenStandard = typeof InventoryItemTokenStandard[keyof typeof InventoryItemTokenStandard];
+
+
+export const InventoryItemTokenStandard = {
+  ERC721: 'ERC721',
+  ERC1155: 'ERC1155',
+} as const;
+
 export interface InventoryItem {
   contractAddress: string;
   tokenId: string;
   category: InventoryItemCategory;
-  chain?: InventoryItemChain;
+  chain: InventoryItemChain;
+  tokenStandard: InventoryItemTokenStandard;
+  metadataURI?: string;
   name: string;
   description?: string;
   image: string;
@@ -65,6 +75,24 @@ export const ListingCategory = {
   skale_fallen: 'skale_fallen',
 } as const;
 
+export type ListingChain = typeof ListingChain[keyof typeof ListingChain];
+
+
+export const ListingChain = {
+  polygon: 'polygon',
+  moonbeam: 'moonbeam',
+  arbitrum_nova: 'arbitrum_nova',
+  skale: 'skale',
+} as const;
+
+export type ListingTokenStandard = typeof ListingTokenStandard[keyof typeof ListingTokenStandard];
+
+
+export const ListingTokenStandard = {
+  ERC721: 'ERC721',
+  ERC1155: 'ERC1155',
+} as const;
+
 export type ListingStatus = typeof ListingStatus[keyof typeof ListingStatus];
 
 
@@ -80,6 +108,8 @@ export interface Listing {
   contractAddress: string;
   tokenId: string;
   category: ListingCategory;
+  chain?: ListingChain;
+  tokenStandard?: ListingTokenStandard;
   name: string;
   description?: string;
   image: string;

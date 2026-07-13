@@ -1,0 +1,181 @@
+FINAL LAUNCH POLISH & STABILITY PASS
+
+The Trading Post + Marketplace is fully built, fully wired, and running cleanly across all chains. Now perform the final launch polish pass.
+
+This is NOT a rebuild. This is NOT a rewrite. This is the final stability, consistency, and polish sweep before public launch.
+
+==================================================
+OBJECTIVE
+==================================================
+
+Perform a full-system polish and stability pass across:
+
+- backend
+- frontend
+- API server
+- chain routing
+- inventory normalization
+- listing flows
+- metadata loading
+- UI components
+- error handling
+- documentation
+- code comments
+- helper functions
+- category mapping
+- chain mapping
+- provenance display
+- loading states
+- fallback states
+- empty states
+- pagination (if needed)
+- performance optimizations
+- RPC/indexer fallback logic
+
+Do NOT modify any contract addresses, chains, or token standards.
+
+==================================================
+CONTRACTS (LOCKED)
+==================================================
+
+Elf Fallens (Polygon, ERC-721)
+0x918da69d9abde0a93906c9f64d821193e9731c1f
+
+Vamp Fallens (Polygon, ERC-721)
+0x4c605d861f86038ec42dd5863e9cede5a181550e
+
+Armor (Polygon, ERC-721)
+0x50051304a13eebf1fa62d22858e8f62fac47d91f
+
+Weapons (Polygon, ERC-1155)
+0x96fc7d0d7d1b39eeefec13f8fcc351d1bc3bdd51
+
+Moonbeam Fallens (Moonbeam, ERC-721)
+0x502042347a577732704b8a16570d808ebbbb58d6
+
+N3mus Fallens (Moonbeam, ERC-721)
+0x23ef7410de229c0de688cff3af0a1e9ec615275e
+
+Boosters (Moonbeam, ERC-1155)
+0xb789d2fdab55cf95cbdc2a1a39d7ff146355e68b
+
+Nova Fallens (Arbitrum Nova, ERC-721)
+0xf7237dd1abb9d0dde32f070a5cd0673d0005b430
+
+Skale Fallens (SKALE Nebula, ERC-721)
+0x866fd3556a2c714af32945a0c69a7c6f70fe25be
+
+==================================================
+CHAIN RULES (LOCKED)
+==================================================
+
+Polygon → RPC + INDEXER_API_KEY  
+Moonbeam → RPC + INDEXER_API_KEY  
+Arbitrum Nova → RPC + INDEXER_API_KEY  
+SKALE Nebula → RPC ONLY (NO indexer)
+
+==================================================
+FINAL POLISH TASKS
+==================================================
+
+Perform ALL of the following:
+
+1. Ensure every chain label and category label is used consistently across:
+   - Inventory.tsx
+   - ListingCard.tsx
+   - ListingDetail.tsx
+   - CreateListingModal.tsx
+   - utils.ts
+   - badge.tsx
+
+2. Ensure provenance cards show:
+   - chain
+   - category
+   - contract address
+   - token standard
+
+3. Ensure metadata loading has:
+   - loading state
+   - error fallback
+   - missing metadata fallback
+
+4. Ensure inventory normalization includes:
+   - chain
+   - category
+   - contractAddress
+   - tokenStandard
+   - tokenId
+   - balance (ERC-1155)
+   - metadataURI
+   - metadata
+
+5. Ensure listing normalization includes:
+   - chain
+   - category
+   - contractAddress
+   - tokenStandard
+   - tokenId
+   - quantity
+   - price
+   - currency
+
+6. Ensure SKALE RPC-only logic is stable:
+   - transfer event scanning
+   - ownerOf verification
+   - metadata loading
+
+7. Ensure ERC-1155 balance logic is stable:
+   - sum transfers in/out
+   - correct net balance
+
+8. Ensure error handling is consistent across:
+   - inventory route
+   - listing routes
+   - metadata fetch
+   - RPC calls
+   - indexer calls
+
+9. Ensure UI polish:
+   - badge colors correct
+   - chain pill correct
+   - category pill correct
+   - spacing consistent
+   - typography consistent
+   - loading skeletons consistent
+   - empty states consistent
+
+10. Ensure documentation:
+   - OpenAPI spec updated
+   - code comments updated
+   - helper comments updated
+
+11. Ensure no dead code remains:
+   - remove unused imports
+   - remove unused helpers
+   - remove unused components
+
+12. Ensure no placeholder logic remains:
+   - remove TODOs
+   - remove console.logs (unless needed)
+   - remove commented-out code
+
+13. Ensure performance:
+   - memoize expensive helpers
+   - avoid unnecessary re-renders
+   - ensure stable keys in lists
+
+14. Ensure final build stability:
+   - pnpm typecheck → 0 errors
+   - API server build → clean
+   - frontend build → clean
+   - workflows → clean logs
+
+==================================================
+FINAL OUTPUT
+==================================================
+
+When finished, output:
+
+"LAUNCH POLISH COMPLETE — The Trading Post + Marketplace is fully stabilized, polished, and ready for public release."
+
+Do NOT output anything else.

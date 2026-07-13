@@ -76,7 +76,7 @@ export function CreateListingModal({ item }: { item: InventoryItem }) {
         description: item.description,
         image: item.image,
         attributes: item.attributes,
-        quantity: 1, // list 1 for now
+        quantity: 1,
         price: values.price || undefined,
         currency: values.currency || undefined,
         sellNowPrice: values.sellNowPrice || undefined,
@@ -93,7 +93,6 @@ export function CreateListingModal({ item }: { item: InventoryItem }) {
         setOpen(false);
         form.reset();
         
-        // Let's redirect them to marketplace
         setLocation(values.openForTrade ? '/trading-post' : '/marketplace');
       },
       onError: (err) => {

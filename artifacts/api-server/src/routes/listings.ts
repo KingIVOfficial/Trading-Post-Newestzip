@@ -1,17 +1,37 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { randomUUID } from "crypto";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, listingsTable } from "@workspace/db";
 import {
   GetListingsQueryParams,
   GetListingParams,
   CreateListingBody,
 } from "@workspace/api-zod";
+import { CONTRACT_REGISTRY } from "../lib/chains";
 
 const router = Router();
 
-// GET /listings
+// ─── Response serializer ──────────────────────────────────────────────────────
+
+/**
+ * Converts a raw DB row into a full API response object.
+ * Derives `chain` and `tokenStandard` from the CONTRACT_REGISTRY so they
+ * are always present without requiring a DB schema migration.
+ */
+function serializeListing(row: typeof listingsTable.$inferSelect) {
+  const contractInfo = CONTRACT_REGISTRY[row.contractAddress.toLowerCase()];
+  return {
+    ...row,
+    chain: contractInfo?.chain ?? "unknown",
+    tokenStandard: contractInfo?.standard ?? "ERC721",
+    attributes: row.attributes ? (JSON.parse(row.attributes) as unknown[]) : [],
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+// ─── GET /listings ────────────────────────────────────────────────────────────
+
 router.get("/", async (req: Request, res: Response) => {
   const parsed = GetListingsQueryParams.safeParse(req.query);
   if (!parsed.success) {
@@ -23,7 +43,6 @@ router.get("/", async (req: Request, res: Response) => {
   try {
     let rows = await db.select().from(listingsTable);
 
-    // Apply filters
     rows = rows.filter((r) => r.status === "active");
     if (openForTrade !== undefined) {
       rows = rows.filter((r) => r.openForTrade === openForTrade);
@@ -32,22 +51,20 @@ router.get("/", async (req: Request, res: Response) => {
       rows = rows.filter((r) => r.category === category);
     }
     if (sellerWallet) {
-      rows = rows.filter((r) => r.sellerWallet.toLowerCase() === sellerWallet.toLowerCase());
+      rows = rows.filter(
+        (r) => r.sellerWallet.toLowerCase() === sellerWallet.toLowerCase(),
+      );
     }
 
-    const result = rows.map((r) => ({
-      ...r,
-      attributes: r.attributes ? JSON.parse(r.attributes) : [],
-      createdAt: r.createdAt.toISOString(),
-    }));
-    res.json(result);
+    res.json(rows.map(serializeListing));
   } catch (err) {
     req.log.error({ err }, "Failed to fetch listings");
     res.status(500).json({ error: "Failed to fetch listings" });
   }
 });
 
-// POST /listings
+// ─── POST /listings ───────────────────────────────────────────────────────────
+
 router.post("/", async (req: Request, res: Response) => {
   const parsed = CreateListingBody.safeParse(req.body);
   if (!parsed.success) {
@@ -81,18 +98,15 @@ router.post("/", async (req: Request, res: Response) => {
       })
       .returning();
 
-    res.status(201).json({
-      ...row,
-      attributes: row.attributes ? JSON.parse(row.attributes) : [],
-      createdAt: row.createdAt.toISOString(),
-    });
+    res.status(201).json(serializeListing(row));
   } catch (err) {
     req.log.error({ err }, "Failed to create listing");
     res.status(500).json({ error: "Failed to create listing" });
   }
 });
 
-// GET /listings/:id
+// ─── GET /listings/:id ────────────────────────────────────────────────────────
+
 router.get("/:id", async (req: Request, res: Response) => {
   const parsed = GetListingParams.safeParse(req.params);
   if (!parsed.success) {
@@ -111,11 +125,7 @@ router.get("/:id", async (req: Request, res: Response) => {
       return;
     }
 
-    res.json({
-      ...row,
-      attributes: row.attributes ? JSON.parse(row.attributes) : [],
-      createdAt: row.createdAt.toISOString(),
-    });
+    res.json(serializeListing(row));
   } catch (err) {
     req.log.error({ err }, "Failed to fetch listing");
     res.status(500).json({ error: "Failed to fetch listing" });

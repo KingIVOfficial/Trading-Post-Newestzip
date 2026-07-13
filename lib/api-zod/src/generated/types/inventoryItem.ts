@@ -7,12 +7,15 @@
 import type { Attribute } from './attribute';
 import type { InventoryItemCategory } from './inventoryItemCategory';
 import type { InventoryItemChain } from './inventoryItemChain';
+import type { InventoryItemTokenStandard } from './inventoryItemTokenStandard';
 
 export interface InventoryItem {
   contractAddress: string;
   tokenId: string;
   category: InventoryItemCategory;
-  chain?: InventoryItemChain;
+  chain: InventoryItemChain;
+  tokenStandard: InventoryItemTokenStandard;
+  metadataURI?: string;
   name: string;
   description?: string;
   image: string;

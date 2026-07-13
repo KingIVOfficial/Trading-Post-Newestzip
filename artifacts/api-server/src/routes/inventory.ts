@@ -23,8 +23,9 @@ const ERC1155_ABI = [
 // ─── Etherscan API v2 helpers ─────────────────────────────────────────────────
 
 /**
- * Fetch ERC-721 token IDs currently owned by `wallet` for a given contract
- * by processing the full transfer history from Etherscan API v2.
+ * Fetch ERC-721 token IDs currently owned by `wallet` for a given contract.
+ * Uses Etherscan API v2 transfer history; the last transfer per tokenId
+ * determines current ownership.
  */
 async function fetchERC721ViaEtherscan(
   wallet: string,
@@ -52,7 +53,8 @@ async function fetchERC721ViaEtherscan(
 
     if (data.status !== "1" || !Array.isArray(data.result)) return [];
 
-    // Track the most-recent transfer per tokenId — if `to` == wallet, we own it
+    // The result is sorted ascending; the last entry per tokenId is the
+    // authoritative owner record.
     const lastTo = new Map<string, string>();
     for (const tx of data.result) {
       lastTo.set(tx.tokenID, tx.to.toLowerCase());
@@ -68,8 +70,8 @@ async function fetchERC721ViaEtherscan(
 }
 
 /**
- * Fetch ERC-1155 token balances for `wallet` from Etherscan API v2.
- * Computes net balance = sum(received) − sum(sent).
+ * Fetch ERC-1155 token balances for `wallet` via Etherscan API v2.
+ * Computes net balance = Σ(received) − Σ(sent) per tokenId.
  */
 async function fetchERC1155ViaEtherscan(
   wallet: string,
@@ -123,8 +125,11 @@ async function fetchERC1155ViaEtherscan(
 // ─── SKALE RPC-only helper ────────────────────────────────────────────────────
 
 /**
- * For SKALE (no Etherscan): scan Transfer events to `wallet` then verify
- * current ownership via ownerOf() to exclude already-transferred tokens.
+ * SKALE has no Etherscan indexer. Instead we:
+ *   1. Query all Transfer(*, wallet, *) events on-chain.
+ *   2. Verify current ownership via ownerOf() to exclude transferred tokens.
+ *
+ * This is safe because SKALE is a newer chain with a shorter history.
  */
 async function fetchSkaleERC721(
   wallet: string,
@@ -149,7 +154,7 @@ async function fetchSkaleERC721(
           const owner: string = await contract.ownerOf(BigInt(tokenId));
           if (owner.toLowerCase() === wallet.toLowerCase()) owned.push(tokenId);
         } catch {
-          // token may have been burned or transferred — skip
+          // Token may have been burned or further transferred — skip.
         }
       }),
     );
@@ -161,6 +166,11 @@ async function fetchSkaleERC721(
 
 // ─── Metadata helper ──────────────────────────────────────────────────────────
 
+/**
+ * Fetch and parse JSON metadata from a URI.
+ * Handles IPFS gateway rewriting. Returns {} on any failure so callers
+ * can fall back to placeholder values.
+ */
 async function fetchMeta(uri: string): Promise<Record<string, unknown>> {
   try {
     const url = uri.startsWith("ipfs://")
@@ -190,7 +200,6 @@ router.get("/", async (req: Request, res: Response) => {
   }
 
   const apiKey = process.env.INDEXER_API_KEY ?? "";
-
   const items: unknown[] = [];
 
   await Promise.allSettled(
@@ -201,44 +210,39 @@ router.get("/", async (req: Request, res: Response) => {
 
         // ── ERC-721 ────────────────────────────────────────────────────────
         if (config.standard === "ERC721") {
-          const tokenIds =
-            chain.useIndexer
-              ? await fetchERC721ViaEtherscan(
-                  wallet,
-                  contractAddress,
-                  chain.chainId,
-                  apiKey,
-                )
-              : await fetchSkaleERC721(wallet, contractAddress, provider);
+          const tokenIds = chain.useIndexer
+            ? await fetchERC721ViaEtherscan(
+                wallet,
+                contractAddress,
+                chain.chainId,
+                apiKey,
+              )
+            : await fetchSkaleERC721(wallet, contractAddress, provider);
 
           if (tokenIds.length === 0) return;
 
-          const contract = new ethers.Contract(
-            contractAddress,
-            ERC721_ABI,
-            provider,
-          );
+          const contract = new ethers.Contract(contractAddress, ERC721_ABI, provider);
 
           await Promise.allSettled(
             tokenIds.map(async (tokenId) => {
               try {
-                let tokenUri: string = await contract.tokenURI(BigInt(tokenId));
+                const rawUri: string = await contract.tokenURI(BigInt(tokenId));
 
-                // Handle base64-encoded data URIs inline
-                if (tokenUri.startsWith("data:application/json;base64,")) {
+                // Handle base64-encoded data URIs (no external fetch needed)
+                if (rawUri.startsWith("data:application/json;base64,")) {
                   const json = Buffer.from(
-                    tokenUri.split(",")[1],
+                    rawUri.split(",")[1],
                     "base64",
                   ).toString("utf8");
                   const meta = JSON.parse(json) as Record<string, unknown>;
-                  items.push(buildItem(contractAddress, tokenId, config, meta, 1));
+                  items.push(buildItem(contractAddress, tokenId, config, meta, 1, rawUri));
                   return;
                 }
 
-                const meta = await fetchMeta(tokenUri);
-                items.push(buildItem(contractAddress, tokenId, config, meta, 1));
+                const meta = await fetchMeta(rawUri);
+                items.push(buildItem(contractAddress, tokenId, config, meta, 1, rawUri));
               } catch {
-                // skip tokens whose metadata is unavailable
+                // Metadata unavailable — skip token rather than surfacing a broken entry.
               }
             }),
           );
@@ -246,7 +250,7 @@ router.get("/", async (req: Request, res: Response) => {
 
         // ── ERC-1155 ───────────────────────────────────────────────────────
         else {
-          // ERC-1155 only exists on indexer-backed chains (Polygon, Moonbeam)
+          // ERC-1155 only exists on indexer-backed chains (Polygon, Moonbeam).
           const balances = await fetchERC1155ViaEtherscan(
             wallet,
             contractAddress,
@@ -256,24 +260,20 @@ router.get("/", async (req: Request, res: Response) => {
 
           if (balances.length === 0) return;
 
-          const contract = new ethers.Contract(
-            contractAddress,
-            ERC1155_ABI,
-            provider,
-          );
+          const contract = new ethers.Contract(contractAddress, ERC1155_ABI, provider);
 
           await Promise.allSettled(
             balances.map(async ({ tokenId, balance }) => {
               try {
-                let tokenUri: string = await contract.uri(BigInt(tokenId));
-                // ERC-1155 URIs may contain {id} placeholder
-                tokenUri = tokenUri.replace("{id}", tokenId.padStart(64, "0"));
-                const meta = await fetchMeta(tokenUri);
+                let rawUri: string = await contract.uri(BigInt(tokenId));
+                // ERC-1155 URIs may contain {id} placeholder (EIP-1155 §metadata)
+                rawUri = rawUri.replace("{id}", tokenId.padStart(64, "0"));
+                const meta = await fetchMeta(rawUri);
                 items.push(
-                  buildItem(contractAddress, tokenId, config, meta, Number(balance)),
+                  buildItem(contractAddress, tokenId, config, meta, Number(balance), rawUri),
                 );
               } catch {
-                // skip
+                // Metadata unavailable — skip.
               }
             }),
           );
@@ -285,24 +285,31 @@ router.get("/", async (req: Request, res: Response) => {
   res.json(items);
 });
 
-// ─── Shared item builder ──────────────────────────────────────────────────────
+// ─── Item serializer ──────────────────────────────────────────────────────────
 
+/**
+ * Builds a normalized inventory item from on-chain data and fetched metadata.
+ * Every field that the OpenAPI spec marks as required is always present.
+ */
 function buildItem(
   contractAddress: string,
   tokenId: string,
-  config: { category: string; chain: string },
+  config: { category: string; chain: string; standard: string },
   meta: Record<string, unknown>,
   quantity: number,
+  metadataURI: string,
 ) {
   return {
     contractAddress,
     tokenId,
     category: config.category,
     chain: config.chain,
-    name: meta.name ?? `Token #${tokenId}`,
-    description: meta.description ?? "",
-    image: meta.image ?? "",
-    attributes: meta.attributes ?? [],
+    tokenStandard: config.standard,
+    metadataURI,
+    name: (meta.name as string | undefined) ?? `Token #${tokenId}`,
+    description: (meta.description as string | undefined) ?? "",
+    image: (meta.image as string | undefined) ?? "",
+    attributes: (meta.attributes as unknown[]) ?? [],
     quantity,
   };
 }
