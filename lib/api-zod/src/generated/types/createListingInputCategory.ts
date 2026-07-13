@@ -13,6 +13,7 @@ export const CreateListingInputCategory = {
   vamp_fallen: 'vamp_fallen',
   armor: 'armor',
   weapon: 'weapon',
+  moonbeam_fallen: 'moonbeam_fallen',
   n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
   nova_fallen: 'nova_fallen',

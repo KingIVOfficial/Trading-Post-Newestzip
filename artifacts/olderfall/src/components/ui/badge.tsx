@@ -18,8 +18,9 @@ const badgeVariants = cva(
         elf_fallen:  "border-violet-500/50 bg-violet-500/10 text-violet-300",
         vamp_fallen: "border-rose-500/50  bg-rose-500/10  text-rose-300",
         // ── Moonbeam ─────────────────────────────────────────────────────
-        n3mus_fallen:"border-cyan-500/50  bg-cyan-500/10  text-cyan-300",
-        booster:     "border-green-500/50 bg-green-500/10 text-green-300",
+        moonbeam_fallen: "border-indigo-500/50 bg-indigo-500/10 text-indigo-300",
+        n3mus_fallen:    "border-cyan-500/50   bg-cyan-500/10   text-cyan-300",
+        booster:         "border-green-500/50  bg-green-500/10  text-green-300",
         // ── Arbitrum Nova ────────────────────────────────────────────────
         nova_fallen: "border-orange-500/50 bg-orange-500/10 text-orange-300",
         // ── SKALE ────────────────────────────────────────────────────────

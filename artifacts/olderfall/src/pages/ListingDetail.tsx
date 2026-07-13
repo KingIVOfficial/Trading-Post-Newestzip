@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatAddress } from '@/lib/utils';
+import { formatAddress, categoryLabel, chainLabel, CHAIN_COLORS } from '@/lib/utils';
 import { Coins, Loader2, Check, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { MakeOfferModal } from '@/components/MakeOfferModal';
@@ -122,9 +122,9 @@ export default function ListingDetail() {
                 target.src = 'https://placehold.co/800x800/1a1a1a/daa520?text=Relic';
               }}
             />
-            <div className="absolute top-4 right-4">
+            <div className="absolute top-4 right-4 flex flex-col gap-1.5 items-end">
               <Badge variant={listing.category as any} className="shadow-lg px-3 py-1 text-sm bg-background/80 backdrop-blur-md">
-                {listing.category}
+                {categoryLabel(listing.category)}
               </Badge>
             </div>
           </div>
@@ -145,6 +145,10 @@ export default function ListingDetail() {
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Token ID:</span>
                 <span>{listing.tokenId}</span>
+              </div>
+              <div className="flex justify-between items-center pt-1 border-t border-border/50">
+                <span className="text-muted-foreground">Category:</span>
+                <span className="text-foreground font-sans">{categoryLabel(listing.category)}</span>
               </div>
             </CardContent>
           </Card>

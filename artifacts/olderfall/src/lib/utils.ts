@@ -13,14 +13,15 @@ export function formatAddress(address: string | undefined) {
 // ─── Category display helpers ─────────────────────────────────────────────────
 
 export const CATEGORY_LABELS: Record<string, string> = {
-  elf_fallen:   'Elf Fallen',
-  vamp_fallen:  'Vamp Fallen',
-  n3mus_fallen: 'N3mus Fallen',
-  nova_fallen:  'Nova Fallen',
-  skale_fallen: 'Skale Fallen',
-  armor:        'Armor',
-  weapon:       'Weapon',
-  booster:      'Booster',
+  elf_fallen:      'Elf Fallen',
+  vamp_fallen:     'Vamp Fallen',
+  moonbeam_fallen: 'Moonbeam Fallen',
+  n3mus_fallen:    'N3mus Fallen',
+  nova_fallen:     'Nova Fallen',
+  skale_fallen:    'Skale Fallen',
+  armor:           'Armor',
+  weapon:          'Weapon',
+  booster:         'Booster',
 };
 
 export function categoryLabel(category: string | undefined): string {

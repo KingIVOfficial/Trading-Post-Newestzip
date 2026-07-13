@@ -45,6 +45,7 @@ export type ItemCategory =
   | "vamp_fallen"
   | "armor"
   | "weapon"
+  | "moonbeam_fallen"
   | "n3mus_fallen"
   | "booster"
   | "nova_fallen"
@@ -85,6 +86,11 @@ export const CONTRACT_REGISTRY: Record<string, ContractConfig> = {
   },
 
   // ── Moonbeam ───────────────────────────────────────────────────────────────
+  "0x502042347a577732704b8a16570d808ebbbb58d6": {
+    category: "moonbeam_fallen",
+    standard: "ERC721",
+    chain: "moonbeam",
+  },
   "0x23ef7410de229c0de688cff3af0a1e9ec615275e": {
     category: "n3mus_fallen",
     standard: "ERC721",
