@@ -87,6 +87,8 @@ async function verifySignature(
 }
 
 // ─── POST /auth/challenge ─────────────────────────────────────────────────────
+// Returns { nonce, message, token, wallet }.
+// The JWT is issued here — the frontend does not sign anything.
 
 router.post("/challenge", (req: Request, res: Response) => {
   const parsed = RequestAuthChallengeBody.safeParse(req.body);
@@ -107,7 +109,10 @@ router.post("/challenge", (req: Request, res: Response) => {
     `Nonce: ${nonce}\n` +
     `Wallet: ${wallet}`;
 
-  res.json({ nonce, message });
+  // Issue the session token directly — no client-side signing required.
+  const token = jwt.sign({ wallet }, getJwtSecret(), { expiresIn: "7d" });
+
+  res.json({ nonce, message, token, wallet });
 });
 
 // ─── POST /auth/verify ────────────────────────────────────────────────────────

@@ -9,9 +9,8 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { useRequestAuthChallenge, useVerifyAuthSignature } from '@workspace/api-client-react';
+import { useRequestAuthChallenge } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
-import { sequenceSign } from '@/lib/sequence';
 
 const schema = z.object({
   wallet: z
@@ -22,15 +21,21 @@ const schema = z.object({
     ),
 });
 
+// The challenge endpoint returns token + wallet alongside nonce + message.
+interface ChallengeResponse {
+  nonce: string;
+  message: string;
+  token: string;
+  wallet: string;
+}
+
 export default function Connect() {
   const { walletAddress, login } = useWallet();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [isSigning, setIsSigning] = useState(false);
-  const [signingStep, setSigningStep] = useState<string>('');
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
   const requestChallenge = useRequestAuthChallenge();
-  const verifySignature = useVerifyAuthSignature();
 
   useEffect(() => {
     if (walletAddress) {
@@ -45,34 +50,18 @@ export default function Connect() {
 
   const onSubmit = async (values: z.infer<typeof schema>) => {
     try {
-      setIsSigning(true);
+      setIsSigningIn(true);
 
-      // 1. Request challenge nonce from backend
-      setSigningStep('Generating challenge…');
-      const challenge = await requestChallenge.mutateAsync({
+      // Single call: backend issues the JWT directly — no client-side signing.
+      const response = (await requestChallenge.mutateAsync({
         data: { wallet: values.wallet },
-      });
+      })) as unknown as ChallengeResponse;
 
-      // 2. Sign via Sequence — opens sequence.app popup, never touches window.ethereum
-      setSigningStep('Opening Sequence wallet…');
-      const { address: sequenceAddress, signature } = await sequenceSign(challenge.message);
-
-      // 3. Verify the connected Sequence wallet matches what the user pasted
-      if (sequenceAddress.toLowerCase() !== values.wallet.toLowerCase()) {
-        throw new Error(
-          `Sequence wallet mismatch: connected as ${sequenceAddress} but you entered ${values.wallet}. ` +
-            'Please re-enter the address shown in your Sequence wallet.'
-        );
+      if (!response.token || !response.wallet) {
+        throw new Error('Server did not return a session token. Please try again.');
       }
 
-      // 4. Verify signature on backend → receive JWT
-      setSigningStep('Verifying signature…');
-      const session = await verifySignature.mutateAsync({
-        data: { wallet: values.wallet, signature },
-      });
-
-      // 5. Persist and redirect
-      login(session.wallet, session.token);
+      login(response.wallet, response.token);
       setLocation('/marketplace/fallens');
     } catch (err: unknown) {
       const message =
@@ -83,8 +72,7 @@ export default function Connect() {
         description: message,
       });
     } finally {
-      setIsSigning(false);
-      setSigningStep('');
+      setIsSigningIn(false);
     }
   };
 
@@ -112,7 +100,7 @@ export default function Connect() {
           <CardHeader className="text-center pb-4">
             <CardTitle className="text-xl">Enter the Post</CardTitle>
             <CardDescription>
-              Paste your Sequence wallet address to sign in
+              Paste your wallet address to sign in
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -128,7 +116,7 @@ export default function Connect() {
                           placeholder="0x…"
                           {...field}
                           className="font-mono text-center h-12 bg-background/50 focus-visible:ring-primary/50"
-                          disabled={isSigning}
+                          disabled={isSigningIn}
                           autoComplete="off"
                           spellCheck={false}
                         />
@@ -141,23 +129,20 @@ export default function Connect() {
                 <Button
                   type="submit"
                   className="w-full h-12 text-md"
-                  disabled={isSigning}
+                  disabled={isSigningIn}
                 >
-                  {isSigning ? (
+                  {isSigningIn ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {signingStep || 'Signing…'}
+                      Signing in…
                     </>
                   ) : (
-                    'Connect with Sequence'
+                    'Enter the Post'
                   )}
                 </Button>
 
                 <p className="text-xs text-center text-muted-foreground/60 leading-relaxed">
-                  Signing is handled by{' '}
-                  <span className="text-primary/70 font-medium">Sequence</span>.
-                  No browser extension is required and no injected wallet will
-                  be triggered.
+                  No browser extension or wallet signature required.
                 </p>
               </form>
             </Form>
