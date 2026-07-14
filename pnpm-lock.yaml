@@ -605,6 +605,10 @@ importers:
         version: 3.25.76
 
   artifacts/olderfall:
+    dependencies:
+      0xsequence:
+        specifier: 2.3.44
+        version: 2.3.44(ethers@6.17.0)
     devDependencies:
       '@hookform/resolvers':
         specifier: ^3.10.0
@@ -850,6 +854,93 @@ importers:
 
 packages:
 
+  0xsequence@2.3.44:
+    resolution: {integrity: sha512-MzX9a4BiFQsGapEDKqp6dFHblSfyXPKnD90s7zkKIQjWm6D9KZ5PTO/77mdCFjhQitVeTkXbq8bPRjwXBddKtA==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/abi@2.3.44':
+    resolution: {integrity: sha512-/rRv9mmCpDQH4qGBa6cUBcl3CTKVpLetqIUMVX/mei40SdR/nUcg1eCuRtkcVIEc8mgJ+Pz+LBe2EzAqeUAivA==}
+
+  '@0xsequence/account@2.3.44':
+    resolution: {integrity: sha512-kj7RlMQSFMMUcK/vzHS6XRIolkeb03YRAnq4ypyymL77PcXt6k3PsvjejgwB9H8UYpPN2MRVKJkvK+FC2bHbNw==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/api@2.3.44':
+    resolution: {integrity: sha512-Ifg0Bzk/sK+Rvcc2OWcu8PyE/ksC+SuKJxLzPs3JKVkOfKZ1TMlFOvp+J4rdUL5xNuNVrO1xe99s/jABdpxoUg==}
+
+  '@0xsequence/auth@2.3.44':
+    resolution: {integrity: sha512-Vcln/2NzgS8Gr++SOkUwmWXEx0y4KE5NSbayva36l97LMnM27xMuu76nH6mzbyxHg3yu7sfDZ5iHRy5O3HGXrA==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/core@2.3.44':
+    resolution: {integrity: sha512-MYJoSZ0057Kseb+q4WaHNwWYOoVSaf7LnHOoq5OS525jiHj7zYl9mVIveooG0MrEcSe6q+FRu0AWEa7c5KbA4g==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/ethauth@1.0.0':
+    resolution: {integrity: sha512-piihXzbS8Sq7P670a+GyTm3igTJL3Ts6pqjJcC0Sv86yqeK6QD0pzJP4APP+/IQa5k+0s2l1SeZwMjR7gSPtCA==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/guard@2.3.44':
+    resolution: {integrity: sha512-3AkPXIyour4orjZNrcAbDBE/YywP2qVLVqA8uBsc6gSa3htGE21sCvT1smCDxiSM0eSIPdz1ozwdj58vdUR4vA==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/indexer@2.3.44':
+    resolution: {integrity: sha512-aNNvnkzjSFTjoFGp9UXdQgpG/F126r/frvsD+8nPS62eAOx2puuKEmy0/EKrervfGxVeqA8rcWc9phcLykGyZQ==}
+
+  '@0xsequence/metadata@2.3.44':
+    resolution: {integrity: sha512-Y+0U9V3OwHFjuh/GfF8WY/+Q/w9iZUHOBvb8kMwrHxqCyYXgOl1latLbzR/4E8rttrEqo51JRCvZA9lhMnraBA==}
+
+  '@0xsequence/migration@2.3.44':
+    resolution: {integrity: sha512-pXoBSQj5620m3KJVpkubg1/pGxihYmh5O1QcfDP5qpU77MSyGNdb0PvSY2WZoWRyHHNxa/sRyJ+Stv8eXPeOcQ==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/network@2.3.44':
+    resolution: {integrity: sha512-nrRaJZbD3nGSuo4OtAy3xiAiCFCrQCiDXoJg8VWqVNCOA10r7LwyRGIs7v7cwr0/WjGLarqShkuogoPmgXakwA==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/provider@2.3.44':
+    resolution: {integrity: sha512-+/LHbTJgOotbRQF5TgqBk8hrEZsp1lsr26YlSx62qNcJD5Nkr3dNco/M3/ND1ZHkGS5wqlu7mFjY/0bWrPNxfg==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/relayer@2.3.44':
+    resolution: {integrity: sha512-Q8RukXpj94/G1SWP/xnRzL+BAlCJH7DmvsWbhJKED+RNVSE2xeFagD2F8zHGYu4nZgnGJpLFjBfgdcx1PiAFtA==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/replacer@2.3.44':
+    resolution: {integrity: sha512-cCVHQ/QVNQTGiyENhkIWTe6eYsCAnTtX9b8stx8Cde1FYcyG7mc6t5dPrezaA8KQg6qJIreIdg3UR1IPHBUEhw==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/sessions@2.3.44':
+    resolution: {integrity: sha512-IM7UWIW6eHuUohRXy78h8AwJtTlBAK4ODPQ0HBeaRqpI2NcShkWM2NhSawgqzZ3LBKwtFDl82VlM71ReIiHugw==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/signhub@2.3.44':
+    resolution: {integrity: sha512-gv75IoRFhEbhpBCpJ/TR0fUmfBfn/gf9Lvdsy3fLVIFMsm5x9krzbCC1rbmGyFSX/aijuFsnLN2rdJaR0wRM2g==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/utils@2.3.44':
+    resolution: {integrity: sha512-gB3QgkR3hnF8Q9d5MnsvTAZ3u/Gwfh9D3eP8ayRiLNpqzkATBGhaPO72w0DYdU5b+ZO9+8sPpqLUw25ZeIKYhg==}
+    peerDependencies:
+      ethers: '>=6'
+
+  '@0xsequence/wallet@2.3.44':
+    resolution: {integrity: sha512-rpQ9Iy9MwHc6UjX8ZJGCnofe6xPI41LtpTxphht6sWyegZb/G19XOBBadqLqFEwGqyE2rBt2Lh7X9/9Fg2xjyw==}
+    peerDependencies:
+      ethers: '>=6'
+
   '@adraffy/ens-normalize@1.11.1':
     resolution: {integrity: sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ==}
 
@@ -945,6 +1036,9 @@ packages:
     peerDependencies:
       commander: ~15.0.0
 
+  '@databeat/tracker@0.9.3':
+    resolution: {integrity: sha512-eGsiNU/CRFujcNtUUqvBiqveCs6S6SiAhalXPDodbk74d3FzvLqHDn5k6WfOEJIhrP3CbYgfMXL0nk51s/rQsg==}
+
   '@date-fns/tz@1.5.0':
     resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
 
@@ -1002,6 +1096,10 @@ packages:
   '@noble/hashes@1.3.2':
     resolution: {integrity: sha512-MVC8EAQp7MvEcm30KWENFjgR+Mkmf+D189XJTkFIlwohU5hcBbn1ZkKq7KVTi2Hme3PMGF390DaL52beVrIihQ==}
     engines: {node: '>= 16'}
+
+  '@noble/hashes@1.8.0':
+    resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
+    engines: {node: ^14.21.3 || >=16}
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -2339,6 +2437,9 @@ packages:
     resolution: {integrity: sha512-BpyrpIPJ3ydEVow8zGaz1DuPS7YU8DcWxuBnY9a0UA/lvAPwrMr+EPXsfrul628SRaekPNeIM4UFh/91GWZang==}
     engines: {node: '>=14.0.0'}
 
+  eventemitter2@6.4.9:
+    resolution: {integrity: sha512-JEPTiaOt9f04oa6NOkc4aH+nVp5I3wEjpHbIPqfgCdD5v5bUzy7xQqwcVO2aDQgOWhI28da57HksMrzK9HlRxg==}
+
   eventemitter3@4.0.7:
     resolution: {integrity: sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw==}
 
@@ -2493,6 +2594,9 @@ packages:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
 
+  idb@7.1.1:
+    resolution: {integrity: sha512-gchesWBzyvGHRO9W8tzUWFDycow5gwjvFKfyV9FF32Y7F50yZMp7mP+T2mJIWFx49zicqyC4uefHM17o6xKIVQ==}
+
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
 
@@ -2547,6 +2651,9 @@ packages:
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
     engines: {node: '>=10'}
+
+  js-base64@3.8.1:
+    resolution: {integrity: sha512-5xVjhUZlHHeuO2W7w2rDFj/Kl1xLX+HjZxdOQwCsUOifl6UaoH1o1wsbsTMz+r0aeC7gCijvru02j6TfKZWzKg==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -3339,6 +3446,9 @@ packages:
       yaml:
         optional: true
 
+  webextension-polyfill@0.10.0:
+    resolution: {integrity: sha512-c5s35LgVa5tFaHhrZDnr3FpQpjj1BB+RXhLTYUxGqBVN460HkbM8TBtEqdXWbpTKfzwCcjAZVF7zXCYSKtcp9g==}
+
   which@2.0.2:
     resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
     engines: {node: '>= 8'}
@@ -3388,6 +3498,155 @@ packages:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
 snapshots:
+
+  0xsequence@2.3.44(ethers@6.17.0):
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/account': 2.3.44(ethers@6.17.0)
+      '@0xsequence/api': 2.3.44
+      '@0xsequence/auth': 2.3.44(ethers@6.17.0)
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/guard': 2.3.44(ethers@6.17.0)
+      '@0xsequence/indexer': 2.3.44
+      '@0xsequence/metadata': 2.3.44
+      '@0xsequence/migration': 2.3.44(ethers@6.17.0)
+      '@0xsequence/network': 2.3.44(ethers@6.17.0)
+      '@0xsequence/provider': 2.3.44(ethers@6.17.0)
+      '@0xsequence/relayer': 2.3.44(ethers@6.17.0)
+      '@0xsequence/sessions': 2.3.44(ethers@6.17.0)
+      '@0xsequence/signhub': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      '@0xsequence/wallet': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/abi@2.3.44': {}
+
+  '@0xsequence/account@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/migration': 2.3.44(ethers@6.17.0)
+      '@0xsequence/network': 2.3.44(ethers@6.17.0)
+      '@0xsequence/relayer': 2.3.44(ethers@6.17.0)
+      '@0xsequence/sessions': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      '@0xsequence/wallet': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/api@2.3.44': {}
+
+  '@0xsequence/auth@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/account': 2.3.44(ethers@6.17.0)
+      '@0xsequence/api': 2.3.44
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/ethauth': 1.0.0(ethers@6.17.0)
+      '@0xsequence/indexer': 2.3.44
+      '@0xsequence/metadata': 2.3.44
+      '@0xsequence/migration': 2.3.44(ethers@6.17.0)
+      '@0xsequence/network': 2.3.44(ethers@6.17.0)
+      '@0xsequence/sessions': 2.3.44(ethers@6.17.0)
+      '@0xsequence/signhub': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      '@0xsequence/wallet': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/core@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/ethauth@1.0.0(ethers@6.17.0)':
+    dependencies:
+      ethers: 6.17.0
+      js-base64: 3.8.1
+
+  '@0xsequence/guard@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/account': 2.3.44(ethers@6.17.0)
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/signhub': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/indexer@2.3.44': {}
+
+  '@0xsequence/metadata@2.3.44': {}
+
+  '@0xsequence/migration@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/wallet': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/network@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/indexer': 2.3.44
+      '@0xsequence/relayer': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/provider@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/account': 2.3.44(ethers@6.17.0)
+      '@0xsequence/auth': 2.3.44(ethers@6.17.0)
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/migration': 2.3.44(ethers@6.17.0)
+      '@0xsequence/network': 2.3.44(ethers@6.17.0)
+      '@0xsequence/relayer': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      '@0xsequence/wallet': 2.3.44(ethers@6.17.0)
+      '@databeat/tracker': 0.9.3
+      ethers: 6.17.0
+      eventemitter2: 6.4.9
+      webextension-polyfill: 0.10.0
+
+  '@0xsequence/relayer@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/replacer@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/sessions@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/migration': 2.3.44(ethers@6.17.0)
+      '@0xsequence/replacer': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+      idb: 7.1.1
+
+  '@0xsequence/signhub@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
+
+  '@0xsequence/utils@2.3.44(ethers@6.17.0)':
+    dependencies:
+      ethers: 6.17.0
+      js-base64: 3.8.1
+
+  '@0xsequence/wallet@2.3.44(ethers@6.17.0)':
+    dependencies:
+      '@0xsequence/abi': 2.3.44
+      '@0xsequence/core': 2.3.44(ethers@6.17.0)
+      '@0xsequence/network': 2.3.44(ethers@6.17.0)
+      '@0xsequence/relayer': 2.3.44(ethers@6.17.0)
+      '@0xsequence/signhub': 2.3.44(ethers@6.17.0)
+      '@0xsequence/utils': 2.3.44(ethers@6.17.0)
+      ethers: 6.17.0
 
   '@adraffy/ens-normalize@1.11.1': {}
 
@@ -3509,6 +3768,10 @@ snapshots:
     dependencies:
       commander: 15.0.0
 
+  '@databeat/tracker@0.9.3':
+    dependencies:
+      '@noble/hashes': 1.8.0
+
   '@date-fns/tz@1.5.0': {}
 
   '@drizzle-team/brocli@0.10.2': {}
@@ -3569,6 +3832,8 @@ snapshots:
       '@noble/hashes': 1.3.2
 
   '@noble/hashes@1.3.2': {}
+
+  '@noble/hashes@1.8.0': {}
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
@@ -4928,6 +5193,8 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
+  eventemitter2@6.4.9: {}
+
   eventemitter3@4.0.7: {}
 
   execa@9.6.1:
@@ -5115,6 +5382,8 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
 
+  idb@7.1.1: {}
+
   inherits@2.0.4: {}
 
   input-otp@1.4.2(react-dom@19.1.0(react@19.1.0))(react@19.1.0):
@@ -5147,6 +5416,8 @@ snapshots:
   jiti@2.7.0: {}
 
   joycon@3.1.1: {}
+
+  js-base64@3.8.1: {}
 
   js-tokens@4.0.0: {}
 
@@ -5910,6 +6181,8 @@ snapshots:
       lightningcss: 1.32.0
       tsx: 4.23.0
       yaml: 2.9.0
+
+  webextension-polyfill@0.10.0: {}
 
   which@2.0.2:
     dependencies:
