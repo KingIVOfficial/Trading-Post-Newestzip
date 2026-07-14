@@ -4,12 +4,15 @@ A marketplace API for trading NFT/digital assets (listings, offers, inventory) b
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — build and run the API server (port 5000)
+- Three workflows run the project on Replit (each backs an artifact):
+  - `artifacts/api-server: API Server` — `pnpm --filter @workspace/api-server run dev` (port 8080, preview `/api`)
+  - `artifacts/olderfall: web` — `pnpm --filter @workspace/olderfall run dev` (port 21020, preview `/`)
+  - `artifacts/mockup-sandbox: Component Preview Server` — `pnpm --filter @workspace/mockup-sandbox run dev` (port 8081, preview `/__mockup`, design/canvas sandbox)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` (runtime-managed by Replit), `PORT=5000`
+- Required env: `DATABASE_URL` (runtime-managed by Replit, already provisioned)
 
 ## Stack
 
