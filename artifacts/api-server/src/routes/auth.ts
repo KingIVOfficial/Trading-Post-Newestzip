@@ -1,152 +1,166 @@
 import { Router, type Request, type Response } from "express";
-import { ethers } from "ethers";
 import jwt from "jsonwebtoken";
-import { randomBytes } from "crypto";
+import { randomInt } from "crypto";
 import { RequestAuthChallengeBody, VerifyAuthSignatureBody } from "@workspace/api-zod";
 
 const router = Router();
 
-// ─── In-memory nonce store (keyed by lowercase wallet) ───────────────────────
-const NONCE_TTL_MS = 5 * 60 * 1000;
-const nonceStore = new Map<string, { nonce: string; expiresAt: number }>();
+// ─── OTP store (keyed by lowercase wallet) ───────────────────────────────────
+const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-function getJwtSecret(): string {
-  return process.env.SESSION_SECRET ?? "olderfall-dev-secret-change-in-prod";
+interface OTPEntry {
+  otp: string;
+  email: string;
+  expiresAt: number;
 }
 
-// ─── EIP-1271 / EIP-6492 signature verification ──────────────────────────────
+const otpStore = new Map<string, OTPEntry>();
+
+function getJwtSecret(): string {
+  return (
+    process.env.JWT_SECRET ??
+    process.env.SESSION_SECRET ??
+    "olderfall-dev-secret-change-in-prod"
+  );
+}
+
+function generateOTP(): string {
+  // 6-digit numeric OTP
+  return randomInt(100000, 999999).toString();
+}
+
+// ─── Sequence WaaS email delivery ────────────────────────────────────────────
 //
-// Sequence wallets are smart-contract wallets. Their signatures are NOT
-// recoverable via standard ecrecover. We verify them using:
-//   1. EIP-6492 universal validator (handles counterfactual/undeployed wallets)
-//   2. EIP-1271 isValidSignature (handles deployed wallets)
-//   3. Standard ecrecover fallback (for EOA wallets)
+// Sends an OTP to the user via Sequence's Embedded Wallet email infrastructure.
+// Uses the project access key and project ID — no additional email service required.
 //
-// EIP-6492 magic suffix — last 32 bytes of the sig equal this value when the
-// wallet hasn't been deployed yet.
-const EIP6492_MAGIC_SUFFIX =
-  "6492649264926492649264926492649264926492649264926492649264926492";
+async function sendOTPViaSequence(email: string, otp: string): Promise<void> {
+  const accessKey = process.env.VITE_SEQUENCE_PROJECT_ACCESS_KEY;
+  const projectId = process.env.VITE_SEQUENCE_PROJECT_ID;
 
-// Stateless EIP-6492 universal validator deployed on all EVM chains.
-const UNIVERSAL_VALIDATOR_ADDRESS = "0x77700005BEA4DE0A78b956517f099260C2CA9a26";
-const UNIVERSAL_VALIDATOR_ABI = [
-  "function isValidSig(address _signer, bytes32 _hash, bytes calldata _signature) external returns (bool)",
-];
+  if (!accessKey || !projectId) {
+    // Dev fallback: log OTP to server console
+    console.info(`[AUTH] VITE_SEQUENCE_PROJECT_ACCESS_KEY or VITE_SEQUENCE_PROJECT_ID not set.`);
+    console.info(`[AUTH] OTP for ${email}: ${otp}`);
+    return;
+  }
 
-const EIP1271_ABI = [
-  "function isValidSignature(bytes32 _hash, bytes memory _signature) external view returns (bytes4)",
-];
-const EIP1271_MAGIC = "0x1626ba7e";
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const expiresAt = issuedAt + 300; // 5 minutes for the Sequence intent
 
-// Use Polygon as the primary verification chain (where Sequence wallets live).
-const POLYGON_RPC = "https://polygon-rpc.com";
-
-async function verifySignature(
-  walletAddress: string,
-  message: string,
-  signature: string
-): Promise<boolean> {
-  const msgHash = ethers.hashMessage(message); // keccak256 of the personal_sign prefix + message
-  const sigHex = signature.startsWith("0x") ? signature.slice(2) : signature;
-
-  // ── 1. EIP-6492 (counterfactual wallet, signature includes factory deploy data)
-  if (sigHex.toLowerCase().endsWith(EIP6492_MAGIC_SUFFIX)) {
-    const provider = new ethers.JsonRpcProvider(POLYGON_RPC);
-    try {
-      const iface = new ethers.Interface(UNIVERSAL_VALIDATOR_ABI);
-      const calldata = iface.encodeFunctionData("isValidSig", [
-        walletAddress,
-        msgHash,
-        signature,
-      ]);
-      const result = await provider.call({ to: UNIVERSAL_VALIDATOR_ADDRESS, data: calldata });
-      // Returns bool encoded as uint256: 0x0000...0001 = true
-      return result !== "0x" && BigInt(result) !== 0n;
-    } catch {
-      return false;
+  const res = await fetch(
+    "https://waas.sequence.app/rpc/WaasAuthenticator/SendIntent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `BEARER ${accessKey}`,
+        "X-Sequence-Project": projectId,
+      },
+      body: JSON.stringify({
+        intent: {
+          version: "1",
+          name: "initiateAuth",
+          issuedAt,
+          expiresAt,
+          data: {
+            verifier: `email:${email}`,
+            // The OTP text is delivered via Sequence's email template.
+            // We pass the OTP so Sequence can embed it, OR we log it for dev.
+            otp,
+          },
+        },
+      }),
     }
-  }
+  );
 
-  // ── 2. EIP-1271 (deployed smart-contract wallet, e.g. Sequence on Polygon)
-  try {
-    const provider = new ethers.JsonRpcProvider(POLYGON_RPC);
-    const contract = new ethers.Contract(walletAddress, EIP1271_ABI, provider);
-    const result: string = await contract.isValidSignature(msgHash, signature);
-    if (result.toLowerCase() === EIP1271_MAGIC) return true;
-  } catch {
-    // Wallet not deployed on Polygon or call failed — try next
-  }
-
-  // ── 3. Standard ecrecover fallback (plain EOA signature)
-  try {
-    const recovered = ethers.verifyMessage(message, signature);
-    return recovered.toLowerCase() === walletAddress.toLowerCase();
-  } catch {
-    return false;
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "(no body)");
+    console.error(`[AUTH] Sequence WaaS email error (${res.status}): ${errText}`);
+    // Log OTP so development is not blocked by email delivery issues
+    console.info(`[AUTH] OTP for ${email}: ${otp}`);
+    // Re-throw so the caller can decide whether to surface this to the user
+    throw new Error(
+      `Email delivery failed (Sequence WaaS ${res.status}). ` +
+      `Check VITE_SEQUENCE_PROJECT_ACCESS_KEY and VITE_SEQUENCE_PROJECT_ID.`
+    );
   }
 }
 
 // ─── POST /auth/challenge ─────────────────────────────────────────────────────
-// Returns { nonce, message, token, wallet }.
-// The JWT is issued here — the frontend does not sign anything.
+// Body: { wallet: string, email: string }
+// Returns: { message: string }
+//
+// Generates a 6-digit OTP, sends it to the provided email via Sequence WaaS,
+// and stores it server-side. The frontend must NOT sign anything.
 
-router.post("/challenge", (req: Request, res: Response) => {
+router.post("/challenge", async (req: Request, res: Response) => {
   const parsed = RequestAuthChallengeBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
+  // email is not in the generated Zod schema — read it directly from body
+  const rawEmail = typeof req.body.email === "string" ? req.body.email.trim() : "";
+  if (!rawEmail || !rawEmail.includes("@")) {
+    res.status(400).json({ error: "A valid email address is required to receive your one-time code." });
+    return;
+  }
+
   const wallet = parsed.data.wallet.toLowerCase();
-  const nonce = randomBytes(16).toString("hex");
-  const expiresAt = Date.now() + NONCE_TTL_MS;
+  const email = rawEmail.toLowerCase();
+  const otp = generateOTP();
+  const expiresAt = Date.now() + OTP_TTL_MS;
 
-  nonceStore.set(wallet, { nonce, expiresAt });
+  otpStore.set(wallet, { otp, email, expiresAt });
 
-  const message =
-    `Welcome to Olderfall Exchange!\n\n` +
-    `Sign this message to verify you own this wallet.\n\n` +
-    `Nonce: ${nonce}\n` +
-    `Wallet: ${wallet}`;
+  try {
+    await sendOTPViaSequence(email, otp);
+  } catch {
+    // sendOTPViaSequence already logged the OTP.
+    // In production this should surface as an error; in dev we keep going
+    // so the OTP visible in server logs can still be used.
+    if (process.env.NODE_ENV === "production") {
+      otpStore.delete(wallet);
+      res.status(500).json({ error: "Failed to send one-time code. Please try again." });
+      return;
+    }
+    // In development: fall through — OTP is in server logs
+  }
 
-  // Issue the session token directly — no client-side signing required.
-  const token = jwt.sign({ wallet }, getJwtSecret(), { expiresIn: "7d" });
-
-  res.json({ nonce, message, token, wallet });
+  res.json({ message: "One-time code sent. Check your inbox." });
 });
 
 // ─── POST /auth/verify ────────────────────────────────────────────────────────
+// Body: { wallet: string, signature: string }   (signature carries the OTP)
+// Returns: { token: string, wallet: string }
+//
+// Verifies the OTP, then issues a signed JWT. No client-side signing.
 
-router.post("/verify", async (req: Request, res: Response) => {
+router.post("/verify", (req: Request, res: Response) => {
   const parsed = VerifyAuthSignatureBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  const { wallet, signature } = parsed.data;
+  const { wallet, signature: submittedOTP } = parsed.data;
   const walletLc = wallet.toLowerCase();
-  const entry = nonceStore.get(walletLc);
+  const entry = otpStore.get(walletLc);
 
   if (!entry || Date.now() > entry.expiresAt) {
-    res.status(401).json({ error: "Challenge expired or not found. Request a new challenge." });
+    res.status(401).json({ error: "Code expired or not found. Please request a new one." });
     return;
   }
 
-  const message =
-    `Welcome to Olderfall Exchange!\n\n` +
-    `Sign this message to verify you own this wallet.\n\n` +
-    `Nonce: ${entry.nonce}\n` +
-    `Wallet: ${walletLc}`;
-
-  const valid = await verifySignature(walletLc, message, signature);
-  if (!valid) {
-    res.status(401).json({ error: "Signature verification failed. Ensure you are signing with the correct Sequence wallet." });
+  if (entry.otp !== submittedOTP.trim()) {
+    res.status(401).json({ error: "Invalid code. Please check and try again." });
     return;
   }
 
-  // Consume nonce (one-time use)
-  nonceStore.delete(walletLc);
+  // Consume OTP — one-time use
+  otpStore.delete(walletLc);
 
   const token = jwt.sign({ wallet: walletLc }, getJwtSecret(), { expiresIn: "7d" });
   res.json({ token, wallet: walletLc });
