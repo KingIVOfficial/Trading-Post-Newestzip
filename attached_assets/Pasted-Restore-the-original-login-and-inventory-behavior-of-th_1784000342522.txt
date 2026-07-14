@@ -1,0 +1,35 @@
+Restore the original login and inventory behavior of the app. Before publishing, the app worked exactly as intended using a custom login flow, not Sequence’s embedded-wallet OTP system.
+
+Important: I have republished the app so production now has the correct secrets. Use the updated production backend at:
+https://trading-post-newest-1-zip--petsonians.replit.app
+
+WHAT USED TO WORK:
+- Users typed ANY external wallet address (MetaMask, Phantom, etc.).
+- The backend accepted that typed address as the user’s identity.
+- The backend issued its own login token.
+- Inventory loaded correctly from the typed wallet address.
+- Marketplace and Trading Post loaded correctly based on that wallet.
+- OTP verification used a simple backend fallback and did NOT rely on Sequence’s email delivery.
+- No Sequence-managed wallet was ever created or used.
+- No Sequence SDK login flow was required.
+
+WHAT IS WRONG NOW:
+- The agent is trying to switch the app to Sequence’s embedded-wallet login flow, which is incompatible with the app’s design.
+- Sequence OTP was never part of the original system and should NOT be added now.
+- Production previously lost the correct secrets and environment behavior after publishing.
+- Login now hard-fails instead of falling back like it did in development.
+- Inventory, marketplace, and trading post do not load because the login flow no longer completes.
+
+WHAT I WANT RESTORED:
+- Keep the original custom login flow exactly as it was.
+- Keep allowing users to type ANY external wallet address.
+- Keep using the backend-issued login token.
+- Keep inventory, marketplace, and trading post tied to the typed wallet address.
+- Do NOT switch to Sequence-managed wallets.
+- Do NOT rewrite the login flow to use Sequence’s SDK.
+- Do NOT require Sequence OTP or embedded-wallet identity.
+- Ensure login does NOT hard-fail in production.
+- Restore the same fallback behavior that worked in development.
+- Ensure the backend at https://trading-post-newest-1-zip--petsonians.replit.app responds correctly and uses the updated secrets.
+
+Fix whatever environment or configuration issues prevent the original custom login, inventory pulling, marketplace loading, and trading post loading from working. Do not restructure or replace the login system. Restore the previous working behavior.
