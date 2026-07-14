@@ -18,6 +18,56 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthStatus'
 
+  /auth/challenge:
+    post:
+      operationId: requestAuthChallenge
+      summary: Generate a sign-in challenge nonce for a wallet address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthChallengeInput'
+      responses:
+        '200':
+          description: Challenge nonce to sign
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthChallenge'
+
+  /auth/verify:
+    post:
+      operationId: verifyAuthSignature
+      summary: Verify a signed challenge and return a session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthVerifyInput'
+      responses:
+        '200':
+          description: Session token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          description: Invalid signature
+
+  /stats:
+    get:
+      operationId: getStats
+      summary: Marketplace stats – counts by status and category
+      responses:
+        '200':
+          description: Aggregated marketplace stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceStats'
+
   /inventory:
     get:
       operationId: getInventory
@@ -26,6 +76,11 @@ paths:
         - name: wallet
           in: query
           required: true
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
           schema:
             type: string
       responses:
@@ -75,7 +130,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateListingInput'
+              $ref: '#/components/schemas/ListingInput'
       responses:
         '201':
           description: Created listing
@@ -101,6 +156,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Listing'
+        '404':
+          description: Not found
+
+  /listings/{id}/cancel:
+    patch:
+      operationId: cancelListing
+      summary: Cancel an active listing (seller only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingCancelInput'
+      responses:
+        '200':
+          description: Cancelled listing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+        '403':
+          description: Not the seller
+        '404':
+          description: Not found
+
+  /listings/{id}/execute:
+    post:
+      operationId: executeListing
+      summary: Execute a marketplace sale (record on-chain tx, mark sold, apply fee)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingExecuteInput'
+      responses:
+        '200':
+          description: Executed sale record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaleRecord'
+        '400':
+          description: Listing not active
         '404':
           description: Not found
 
@@ -138,7 +249,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateOfferInput'
+              $ref: '#/components/schemas/OfferInput'
       responses:
         '201':
           description: Created offer
@@ -162,7 +273,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AcceptOfferInput'
+              $ref: '#/components/schemas/OfferAcceptInput'
       responses:
         '200':
           description: Offer accepted
@@ -184,6 +295,83 @@ components:
       properties:
         status:
           type: string
+
+    # ── Auth ──────────────────────────────────────────────────────────────────
+
+    AuthChallengeInput:
+      type: object
+      required:
+        - wallet
+      properties:
+        wallet:
+          type: string
+
+    AuthChallenge:
+      type: object
+      required:
+        - nonce
+        - message
+      properties:
+        nonce:
+          type: string
+        message:
+          type: string
+
+    AuthVerifyInput:
+      type: object
+      required:
+        - wallet
+        - signature
+      properties:
+        wallet:
+          type: string
+        signature:
+          type: string
+
+    AuthSession:
+      type: object
+      required:
+        - token
+        - wallet
+      properties:
+        token:
+          type: string
+        wallet:
+          type: string
+
+    # ── Stats ─────────────────────────────────────────────────────────────────
+
+    CategoryCount:
+      type: object
+      required:
+        - category
+        - count
+      properties:
+        category:
+          type: string
+        count:
+          type: integer
+
+    MarketplaceStats:
+      type: object
+      required:
+        - totalActive
+        - totalTrades
+        - totalSold
+        - byCategory
+      properties:
+        totalActive:
+          type: integer
+        totalTrades:
+          type: integer
+        totalSold:
+          type: integer
+        byCategory:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryCount'
+
+    # ── Inventory ─────────────────────────────────────────────────────────────
 
     Attribute:
       type: object
@@ -235,6 +423,10 @@ components:
             $ref: '#/components/schemas/Attribute'
         quantity:
           type: integer
+        locked:
+          type: boolean
+
+    # ── Listings ──────────────────────────────────────────────────────────────
 
     Listing:
       type: object
@@ -299,7 +491,7 @@ components:
           type: string
           format: date-time
 
-    CreateListingInput:
+    ListingInput:
       type: object
       required:
         - sellerWallet
@@ -345,6 +537,55 @@ components:
         tradeNotes:
           type: string
 
+    ListingCancelInput:
+      type: object
+      required:
+        - sellerWallet
+      properties:
+        sellerWallet:
+          type: string
+
+    ListingExecuteInput:
+      type: object
+      required:
+        - buyerWallet
+        - txHash
+      properties:
+        buyerWallet:
+          type: string
+        txHash:
+          type: string
+        quantity:
+          type: integer
+
+    SaleRecord:
+      type: object
+      required:
+        - listingId
+        - sellerWallet
+        - buyerWallet
+        - txHash
+        - feeAmount
+        - feeWallet
+        - status
+      properties:
+        listingId:
+          type: string
+        sellerWallet:
+          type: string
+        buyerWallet:
+          type: string
+        txHash:
+          type: string
+        feeAmount:
+          type: string
+        feeWallet:
+          type: string
+        status:
+          type: string
+
+    # ── Offers ────────────────────────────────────────────────────────────────
+
     Offer:
       type: object
       required:
@@ -372,7 +613,7 @@ components:
           type: string
           format: date-time
 
-    CreateOfferInput:
+    OfferInput:
       type: object
       required:
         - listingId
@@ -389,7 +630,7 @@ components:
         offerPrice:
           type: string
 
-    AcceptOfferInput:
+    OfferAcceptInput:
       type: object
       required:
         - sellerWallet

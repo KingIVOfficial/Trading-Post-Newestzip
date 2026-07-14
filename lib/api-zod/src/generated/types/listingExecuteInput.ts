@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface AcceptOfferInput {
-  sellerWallet: string;
+export interface ListingExecuteInput {
+  buyerWallet: string;
+  txHash: string;
+  quantity?: number;
 }

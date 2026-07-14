@@ -1,0 +1,556 @@
+You are building a COMPLETE, FULLY-WIRED web application called **Olderfall Exchange**.
+
+This must be a SINGLE, COHERENT, PRODUCTION-READY BUILD:
+- Fully implemented **frontend** (React or Next.js or Vite + React)
+- Fully implemented **backend** (Node.js + Express)
+- Fully wired **wallet login**, **inventory enumeration**, **marketplace**, **trading post**, **fees**, and **on-chain transactions**
+- Fully wired **navigation**, **routing**, **modals**, **grids**, **category pages**, and **filters**
+- NO TODOs, NO stub functions, NO “implement later”.
+- NO need for additional prompts afterward except minor cleanup.
+- Everything must work together out of the box once environment variables are set.
+
+Use a clean, modern structure:
+
+Backend:
+- Node.js + Express
+- `src/server.ts` or `index.js`
+- Routes under `/routes`
+- Services under `/services`
+- Config under `/config`
+- Use TypeScript if possible, otherwise modern JS with JSDoc types.
+
+Frontend:
+- React (Vite or Next.js)
+- Pages under `/src/pages` or `/pages`
+- Components under `/src/components`
+- Use React Router (if Vite) or Next.js routing (if Next).
+- Use a simple, clean UI (basic CSS/Tailwind/Styled Components).
+
+Database:
+- Supabase (PostgreSQL)
+- Use `@supabase/supabase-js` on backend and frontend where appropriate.
+- All inventory, listings, trades, and fees must be persisted in Supabase.
+
+Wallet:
+- Sequence Wallet (EVM-compatible)
+- Connect user wallet
+- Read user address
+- Use that address to enumerate inventory and perform transactions.
+
+Environment variables:
+- DO NOT hardcode secrets.
+- Use environment variables and clearly document them.
+- The app must prompt the user (via README and comments) to add these in Replit’s “Secrets” / private env box:
+
+Required env vars:
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_KEY` (if needed for server-side operations)
+- `ETHERSCAN_API_KEY` (ask the user to add this in the private secrets box)
+- `SEQUENCE_PROJECT_ID` (if needed)
+- `FEE_WALLET_ADDRESS` (for marketplace/trading post fees)
+- `SKALE_FALLENS_CONTRACT` (ask user to add this missing address in Secrets)
+
+The app must clearly instruct:
+“Add your ETHERSCAN_API_KEY and SKALE_FALLENS_CONTRACT in the Replit Secrets / private env box before running.”
+
+---
+
+## CONTRACT MAP & TOKEN STANDARDS (FINAL & CORRECT)
+
+You MUST hardwire these contracts and standards into the backend inventory/marketplace/trading post logic:
+
+### ERC-1155 Contracts (Multi-token)
+
+- **Weapons (ERC-1155, Ethereum)**  
+  `0x96fc7d0d7d1b39eeefec13f8fcc351d1bc3bdd51`
+
+- **Boosters (ERC-1155, Ethereum)**  
+  `0xb789d2fdab55cf95cbdc2a1a39d7ff146355e68b`
+
+### ERC-721 Contracts (Single-token, Fallens & Armors)
+
+- **Armors (ERC-721, Ethereum)**  
+  `0x50051304a13eebf1fa62d22858e8f62fac47d91f`
+
+- **N3mus Fallens (ERC-721, Moonbeam)**  
+  `0x23ef7410de229c0de688cff3af0a1e9ec615275e`
+
+- **Nova Fallens (ERC-721, Arbitrum Nova)**  
+  `0xf7237dd1abb9d0dde32f070a5cd0673d0005b430`
+
+- **Elf Fallens (ERC-721, Ethereum)**  
+  (Use the stored address from user’s data; wire it as an ERC-721 Fallen contract.)
+
+- **Vamp Fallens (ERC-721, Ethereum)**  
+  (Use the stored address from user’s data; wire it as an ERC-721 Fallen contract.)
+
+- **MoonBeam Fallens (ERC-721, Moonbeam)**  
+  (Use the stored address from user’s data; wire it as an ERC-721 Fallen contract.)
+
+- **SKALE Fallens (ERC-721, SKALE)**  
+  (Load from env: `SKALE_FALLENS_CONTRACT`.)
+
+Token standards (must be enforced in code):
+- **Boosters → ERC-1155**
+- **Weapons → ERC-1155**
+- **Fallens → ERC-721**
+- **Armors → ERC-721**
+
+Category mapping:
+- All Fallens contracts → category: `Fallen`
+- Armors contract → category: `Armor`
+- Weapons contract → category: `Weapon`
+- Boosters contract → category: `Booster`
+
+---
+
+## LOGIN SYSTEM (PASTE WALLET → CODE → SIGN → LOGIN)
+
+You MUST implement this login flow:
+
+1. **User pastes wallet address** into a login field.
+2. Backend generates a **login challenge code** (random string, nonce).
+3. Backend stores the challenge temporarily (Supabase or in-memory) keyed by wallet address.
+4. Frontend asks Sequence Wallet to **sign the challenge** with the pasted wallet address.
+5. Frontend sends the **signed message + wallet address** to backend.
+6. Backend verifies the signature:
+   - Use EVM signature verification (`ethers.js` or similar).
+   - Confirm that the signer address matches the pasted wallet address.
+7. If valid:
+   - Create a session (JWT or Supabase auth row).
+   - Return a session token to frontend.
+8. Frontend stores session token and treats user as logged in.
+
+NO OAuth, NO email login, NO external provider confusion.
+This is the ONLY login method.
+
+---
+
+## CORE FEATURES & REQUIREMENTS
+
+You must implement ALL of the following, fully wired, with no missing logic.
+
+### 🔵 1. Inventory Enumeration (Critical)
+
+Goal: Fix inconsistent inventory loading across chains and standards. The app must reliably load all items from the user’s wallet.
+
+Implement:
+
+- Full RPC enumeration for **ERC-721**:
+  - For all Fallens contracts
+  - For Armors contract
+
+- Full RPC enumeration for **ERC-1155**:
+  - For Weapons contract
+  - For Boosters contract
+
+- Full SKALE enumeration:
+  - Use SKALE RPC for SKALE Fallens and SKALE Boosters (if applicable).
+  - Load SKALE Fallens via `SKALE_FALLENS_CONTRACT`.
+
+- Transfer log scanning:
+  - Use Etherscan (via `ETHERSCAN_API_KEY`) or equivalent indexer to scan `Transfer` events.
+  - For ERC-721: `Transfer(address,address,uint256)`
+  - For ERC-1155: `TransferSingle` and `TransferBatch`
+  - Support Ethereum, Arbitrum Nova, Moonbeam, SKALE (use appropriate RPC/indexer per chain).
+
+- `ownerOf` fallback:
+  - For ERC-721 tokens, call `ownerOf(tokenId)` if logs are incomplete.
+
+- `balanceOf` fallback:
+  - For ERC-1155 tokens, call `balanceOf(address, tokenId)` to confirm holdings.
+
+- Metadata fallback:
+  - Support multiple IPFS gateways (e.g. `ipfs.io`, `cloudflare-ipfs.com`, `gateway.pinata.cloud`).
+  - If one gateway fails, try the next.
+  - Normalize metadata (name, image, description, attributes).
+
+- Merge RPC + indexer results:
+  - Combine data from direct RPC calls and Etherscan/indexer logs.
+
+- Deduplicate items:
+  - Ensure no duplicate entries for the same token (same contract + tokenId + chain).
+
+- Cache inventory results:
+  - Cache per wallet + chain + category to reduce repeated calls.
+  - Use in-memory cache or Supabase cache table.
+
+Fix the behavior where:
+- Sometimes only Boosters show
+- Sometimes only Fallens show
+- Weapons are missing
+- Armor is missing
+- Nova Fallens are missing
+- SKALE Fallens are missing
+
+The final inventory enumeration must:
+- Correctly load **Weapons**, **Armors**, **Fallens**, **Boosters**
+- Work across all supported chains (Ethereum, Arbitrum Nova, Moonbeam, SKALE)
+- Use a robust combination of RPC, logs, and fallbacks.
+
+---
+
+### 🟣 2. Inventory Category Pages (New Feature)
+
+Add four separate inventory pages in the frontend:
+
+- **Inventory → Weapons**
+- **Inventory → Armors**
+- **Inventory → Fallens**
+- **Inventory → Boosters**
+
+Each page must:
+- Show only items of its category.
+- Use a shared inventory service on the backend that:
+  - Enumerates all items
+  - Tags each item with:
+    - `category` (Weapon, Armor, Fallen, Booster)
+    - `tokenStandard` (ERC-721, ERC-1155)
+    - `chain` (Ethereum, Arbitrum Nova, Moonbeam, SKALE)
+    - `metadata` (name, image, description, attributes)
+
+Routing logic:
+- Items must automatically route to the correct page based on:
+  - `category`
+  - `tokenStandard`
+  - `chain`
+  - `metadata` (e.g. type field in metadata)
+
+Example:
+- A Fallen item appears only on **Inventory → Fallens**
+- A Booster appears only on **Inventory → Boosters**
+
+---
+
+### 🟠 3. Marketplace Category Pages (New Feature)
+
+Add four separate marketplace pages:
+
+- **Marketplace → Weapons**
+- **Marketplace → Armors**
+- **Marketplace → Fallens**
+- **Marketplace → Boosters**
+
+Each page must:
+- Show only listings of that category.
+- Use backend routes like:
+  - `GET /api/marketplace/weapons`
+  - `GET /api/marketplace/armors`
+  - `GET /api/marketplace/fallens`
+  - `GET /api/marketplace/boosters`
+
+Listings must:
+- Be tagged with `category` in the database.
+- Automatically appear in the correct category page.
+
+---
+
+### 🟢 4. Trading Post Category Pages (New Feature)
+
+Add four separate trading post pages:
+
+- **Trading Post → Weapons**
+- **Trading Post → Armors**
+- **Trading Post → Fallens**
+- **Trading Post → Boosters**
+
+Each page must:
+- Show only trades of that category.
+- Use backend routes like:
+  - `GET /api/trading-post/weapons`
+  - `GET /api/trading-post/armors`
+  - `GET /api/trading-post/fallens`
+  - `GET /api/trading-post/boosters`
+
+Trades must:
+- Be tagged with `category` in the database.
+- Automatically appear in the correct category page.
+
+---
+
+### 🔴 5. Listing & Trade Routing (Critical)
+
+When a user creates a listing or trade:
+
+Backend must:
+- Detect `category` based on:
+  - Item metadata
+  - Contract address
+  - Token ID
+  - Chain
+- Tag listing/trade with `category`.
+- Save `category` in Supabase.
+
+Routing:
+- The listing/trade must appear in:
+  - The correct **Inventory category page**
+  - The correct **Marketplace category page**
+  - The correct **Trading Post category page**
+
+Example:
+- If a user lists a Weapon:
+  - It appears in Inventory → Weapons
+  - It appears in Marketplace → Weapons
+  - If traded, it appears in Trading Post → Weapons
+
+---
+
+### 🟡 6. Real Transaction Execution (Critical)
+
+Implement actual on-chain transfers using Sequence Wallet.
+
+For **ERC-721**:
+- Build `safeTransferFrom(seller, buyer, tokenId)` payload.
+- Use Sequence Wallet to sign and send the transaction.
+- Ensure:
+  - Buyer pays seller
+  - Item transfers from seller to buyer
+  - Listing is marked “sold” in Supabase.
+
+For **ERC-1155**:
+- Build `safeTransferFrom(seller, buyer, tokenId, quantity, data)` payload.
+- Use Sequence Wallet to sign and send the transaction.
+- Ensure:
+  - Buyer pays seller
+  - Item quantity transfers
+  - Listing is marked “sold” or partially sold depending on quantity.
+
+Sequence Wallet:
+- Integrate Sequence SDK.
+- Connect user wallet.
+- Use the connected address as the buyer/seller.
+- Handle transaction signing and sending.
+
+After successful transaction:
+- Update Supabase:
+  - Mark listing as `sold` or `completed`.
+  - Mark trade as `completed`.
+  - Update inventory ownership if tracked in DB.
+
+---
+
+### 🟣 7. Marketplace & Trading Post Fees (Critical)
+
+Implement fee logic:
+
+Marketplace:
+- **2% fee** on all sales.
+- Fee must be routed to `FEE_WALLET_ADDRESS` (env var).
+- Transaction payload must:
+  - Send 98% to seller
+  - 2% to fee wallet
+- UI must:
+  - Show fee breakdown
+  - Show fee confirmation before user signs.
+
+Trading Post:
+- **$0.02 fee per trade** (or equivalent in native token).
+- Fee must be routed to `FEE_WALLET_ADDRESS`.
+- Transaction payload must:
+  - Include fee transfer.
+- UI must:
+  - Show fee breakdown
+  - Show fee confirmation.
+
+Backend:
+- Calculate fees.
+- Build transaction payloads including fees.
+- Save fee data in Supabase (for history/audit).
+
+---
+
+### 🔵 8. Create Listing Modal Fix (Critical)
+
+Fix the “Create Listing” modal layout:
+
+Requirements:
+- Center the modal on screen.
+- Add scroll inside modal for smaller screens.
+- Add padding around content.
+- Ensure proper `z-index` so it appears above all content.
+- Remove parent overflow clipping that hides parts of the modal.
+- Make all fields visible and usable:
+  - Item selection
+  - Price
+  - Quantity (for ERC-1155)
+  - Category (if needed)
+  - Chain
+  - Confirm button
+
+Ensure:
+- Modal works on desktop and mobile.
+- Modal closes cleanly.
+- Errors are shown clearly.
+
+---
+
+### 🟢 9. Add “Create Listing” & “Create Trade” Buttons (Critical)
+
+Add buttons to:
+
+- Marketplace:
+  - “Create Listing”
+- Trading Post:
+  - “Create Trade”
+
+Also add optional floating action buttons (FAB):
+
+- “+ New Listing”
+- “+ New Trade”
+
+Placement:
+- Top-right of page or bottom-right FAB.
+- Clearly visible and consistent across category pages.
+
+Click behavior:
+- Opens the appropriate modal:
+  - Create Listing modal
+  - Create Trade modal
+
+---
+
+### 🟣 10. Inventory Grid Layout Fix (Important)
+
+Fix oversized images and layout:
+
+Requirements:
+- Change grid to **6 items per row** on desktop.
+- Reduce image size to fit nicely in the grid.
+- Add responsive breakpoints:
+  - Mobile: 2–3 items per row.
+  - Tablet: 3–4 items per row.
+  - Desktop: 5–6 items per row.
+- Add vertical scroll for long inventories.
+- Clean spacing:
+  - Consistent margins and padding.
+  - No overlapping elements.
+
+Ensure:
+- Images are not stretched.
+- Text (name, category, chain) is readable.
+- Clicking an item opens details or actions.
+
+---
+
+### 🔵 11. Game-Locked Fallen Handling (Optional but Implemented)
+
+Some Fallen items are “game-locked” and cannot be listed or traded.
+
+Implement:
+
+- A “locked” badge on these items.
+- Prevent listing locked items:
+  - Disable “Create Listing” button for locked items.
+  - Show tooltip or message: “This Fallen is locked and cannot be listed.”
+- Show “cannot list” state in UI:
+  - Greyed-out card or disabled button.
+  - Clear explanation.
+
+Backend:
+- Store `locked` flag in Supabase for relevant items.
+- Enforce lock on listing/trade creation routes.
+
+---
+
+## APP STRUCTURE & ROUTING
+
+Frontend routing:
+
+- `/inventory/weapons`
+- `/inventory/armors`
+- `/inventory/fallens`
+- `/inventory/boosters`
+
+- `/marketplace/weapons`
+- `/marketplace/armors`
+- `/marketplace/fallens`
+- `/marketplace/boosters`
+
+- `/trading-post/weapons`
+- `/trading-post/armors`
+- `/trading-post/fallens`
+- `/trading-post/boosters`
+
+Each route:
+- Calls the appropriate backend endpoint.
+- Renders category-specific data.
+- Shares common layout and components.
+
+Backend routing:
+
+- `GET /api/inventory` (full inventory)
+- `GET /api/inventory/weapons`
+- `GET /api/inventory/armors`
+- `GET /api/inventory/fallens`
+- `GET /api/inventory/boosters`
+
+- `GET /api/marketplace/weapons`
+- `GET /api/marketplace/armors`
+- `GET /api/marketplace/fallens`
+- `GET /api/marketplace/boosters`
+
+- `GET /api/trading-post/weapons`
+- `GET /api/trading-post/armors`
+- `GET /api/trading-post/fallens`
+- `GET /api/trading-post/boosters`
+
+- `POST /api/marketplace/listing` (create listing)
+- `POST /api/trading-post/trade` (create trade)
+- `POST /api/marketplace/execute` (execute sale)
+- `POST /api/trading-post/execute` (execute trade)
+
+All routes must:
+- Validate input.
+- Use Supabase for persistence.
+- Use Sequence + RPC for on-chain actions where required.
+
+---
+
+## FINAL REQUIREMENTS
+
+1. The app must start with:
+   - Backend listening on port 5000 (or documented port).
+   - Frontend connecting to backend via correct URL (no localhost hardcoding in production).
+
+2. All category pages must be fully wired:
+   - Inventory
+   - Marketplace
+   - Trading Post
+
+3. All modals must be fully functional:
+   - Create Listing
+   - Create Trade
+
+4. All inventory enumeration logic must be implemented:
+   - ERC-721
+   - ERC-1155
+   - SKALE
+   - Transfer logs
+   - ownerOf / balanceOf fallbacks
+   - Metadata fallbacks
+   - Deduplication
+   - Caching
+
+5. All fee logic must be implemented:
+   - Marketplace 2% fee
+   - Trading Post $0.02 fee
+   - Fee wallet routing
+   - UI fee breakdown
+
+6. The app must clearly instruct the user to:
+   - Add `ETHERSCAN_API_KEY` in the private env/secrets box.
+   - Add Supabase keys.
+   - Add Sequence project config.
+   - Add fee wallet address.
+   - Add `SKALE_FALLENS_CONTRACT`.
+
+7. No missing wiring:
+   - Navigation must work.
+   - Buttons must work.
+   - Modals must work.
+   - Backend routes must exist and respond correctly.
+   - Frontend must handle loading, errors, and empty states.
+
+Build this as a **complete, ready-to-run application** with all of the above implemented in one coherent codebase.
+No placeholders. No “implement later”. Everything must be fully wired and functional.

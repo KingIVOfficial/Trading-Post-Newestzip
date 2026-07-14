@@ -1,0 +1,2 @@
+- [Olderfall project architecture](olderfall-arch.md) — monorepo: olderfall frontend at `/`, api-server at `/api`, exchange scaffold at `/exchange/`
+- [Artifact routing conflict fix](artifact-routing.md) — verifyAndReplaceArtifactToml must be called directly in CodeExecution (not inside "use impure"), write temp file with WriteFile tool first

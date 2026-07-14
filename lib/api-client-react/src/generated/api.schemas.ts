@@ -8,6 +8,37 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface AuthChallengeInput {
+  wallet: string;
+}
+
+export interface AuthChallenge {
+  nonce: string;
+  message: string;
+}
+
+export interface AuthVerifyInput {
+  wallet: string;
+  signature: string;
+}
+
+export interface AuthSession {
+  token: string;
+  wallet: string;
+}
+
+export interface CategoryCount {
+  category: string;
+  count: number;
+}
+
+export interface MarketplaceStats {
+  totalActive: number;
+  totalTrades: number;
+  totalSold: number;
+  byCategory: CategoryCount[];
+}
+
 export interface Attribute {
   trait_type: string;
   value: string;
@@ -58,6 +89,7 @@ export interface InventoryItem {
   image: string;
   attributes?: Attribute[];
   quantity: number;
+  locked?: boolean;
 }
 
 export type ListingCategory = typeof ListingCategory[keyof typeof ListingCategory];
@@ -125,10 +157,10 @@ export interface Listing {
   createdAt: string;
 }
 
-export type CreateListingInputCategory = typeof CreateListingInputCategory[keyof typeof CreateListingInputCategory];
+export type ListingInputCategory = typeof ListingInputCategory[keyof typeof ListingInputCategory];
 
 
-export const CreateListingInputCategory = {
+export const ListingInputCategory = {
   elf_fallen: 'elf_fallen',
   vamp_fallen: 'vamp_fallen',
   armor: 'armor',
@@ -140,11 +172,11 @@ export const CreateListingInputCategory = {
   skale_fallen: 'skale_fallen',
 } as const;
 
-export interface CreateListingInput {
+export interface ListingInput {
   sellerWallet: string;
   contractAddress: string;
   tokenId: string;
-  category: CreateListingInputCategory;
+  category: ListingInputCategory;
   name: string;
   description?: string;
   image: string;
@@ -156,6 +188,26 @@ export interface CreateListingInput {
   openForTrade: boolean;
   seeking?: string;
   tradeNotes?: string;
+}
+
+export interface ListingCancelInput {
+  sellerWallet: string;
+}
+
+export interface ListingExecuteInput {
+  buyerWallet: string;
+  txHash: string;
+  quantity?: number;
+}
+
+export interface SaleRecord {
+  listingId: string;
+  sellerWallet: string;
+  buyerWallet: string;
+  txHash: string;
+  feeAmount: string;
+  feeWallet: string;
+  status: string;
 }
 
 export type OfferStatus = typeof OfferStatus[keyof typeof OfferStatus];
@@ -178,7 +230,7 @@ export interface Offer {
   createdAt: string;
 }
 
-export interface CreateOfferInput {
+export interface OfferInput {
   listingId: string;
   offererWallet: string;
   offerText?: string;
@@ -186,12 +238,13 @@ export interface CreateOfferInput {
   offerPrice?: string;
 }
 
-export interface AcceptOfferInput {
+export interface OfferAcceptInput {
   sellerWallet: string;
 }
 
 export type GetInventoryParams = {
 wallet: string;
+category?: string;
 };
 
 export type GetListingsParams = {

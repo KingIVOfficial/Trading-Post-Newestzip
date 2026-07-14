@@ -27,8 +27,11 @@ function Router() {
       <Switch>
         <Route path="/" component={Connect} />
         <Route path="/inventory" component={Inventory} />
+        <Route path="/inventory/:category" component={Inventory} />
         <Route path="/marketplace" component={Marketplace} />
+        <Route path="/marketplace/:category" component={Marketplace} />
         <Route path="/trading-post" component={TradingPost} />
+        <Route path="/trading-post/:category" component={TradingPost} />
         <Route path="/listings/:id" component={ListingDetail} />
         <Route component={NotFound} />
       </Switch>

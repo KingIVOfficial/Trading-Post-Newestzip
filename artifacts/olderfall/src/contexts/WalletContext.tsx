@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 
 interface WalletContextType {
   walletAddress: string | null;
-  setWalletAddress: (address: string | null) => void;
+  token: string | null;
+  login: (wallet: string, token: string) => void;
   logout: () => void;
 }
 
@@ -10,33 +11,37 @@ const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [walletAddress, setWalletAddressState] = useState<string | null>(null);
+  const [token, setTokenState] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem('olderfall_wallet');
-    if (saved) {
-      setWalletAddressState(saved);
+    const savedWallet = localStorage.getItem('olderfall_wallet');
+    const savedToken = localStorage.getItem('olderfall_token');
+    if (savedWallet && savedToken) {
+      setWalletAddressState(savedWallet);
+      setTokenState(savedToken);
     }
     setIsLoaded(true);
   }, []);
 
-  const setWalletAddress = (address: string | null) => {
-    setWalletAddressState(address);
-    if (address) {
-      localStorage.setItem('olderfall_wallet', address);
-    } else {
-      localStorage.removeItem('olderfall_wallet');
-    }
-  };
+  const login = useCallback((wallet: string, tokenStr: string) => {
+    setWalletAddressState(wallet);
+    setTokenState(tokenStr);
+    localStorage.setItem('olderfall_wallet', wallet);
+    localStorage.setItem('olderfall_token', tokenStr);
+  }, []);
 
-  const logout = () => {
-    setWalletAddress(null);
-  };
+  const logout = useCallback(() => {
+    setWalletAddressState(null);
+    setTokenState(null);
+    localStorage.removeItem('olderfall_wallet');
+    localStorage.removeItem('olderfall_token');
+  }, []);
 
   if (!isLoaded) return null;
 
   return (
-    <WalletContext.Provider value={{ walletAddress, setWalletAddress, logout }}>
+    <WalletContext.Provider value={{ walletAddress, token, login, logout }}>
       {children}
     </WalletContext.Provider>
   );

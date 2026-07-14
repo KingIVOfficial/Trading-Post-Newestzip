@@ -10,6 +10,7 @@ import { formatAddress, categoryLabel, chainLabel, CHAIN_COLORS } from '@/lib/ut
 import { Coins, Loader2, Check, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { MakeOfferModal } from '@/components/MakeOfferModal';
+import { ExecuteListingModal } from '@/components/ExecuteListingModal';
 import { useQueryClient } from '@tanstack/react-query';
 
 export default function ListingDetail() {
@@ -38,13 +39,6 @@ export default function ListingDetail() {
   );
 
   const acceptOffer = useAcceptOffer();
-
-  const handleBuyNow = () => {
-    toast({
-      title: "Transaction Initiated",
-      description: "Approve the transaction in your wallet to complete the purchase.",
-    });
-  };
 
   const handleAcceptOffer = (offerId: string) => {
     if (!walletAddress) return;
@@ -257,12 +251,12 @@ export default function ListingDetail() {
             ) : (
               <div className="flex gap-4">
                 {listing.sellNowPrice && (
-                  <Button onClick={handleBuyNow} className="flex-1 h-12 text-lg font-serif bg-primary hover:bg-primary/90 text-primary-foreground">
-                    Buy Now
-                  </Button>
+                  <ExecuteListingModal listing={listing} variant="buy" />
                 )}
                 {listing.openForTrade && (
-                  <MakeOfferModal listing={listing} />
+                  <>
+                    <MakeOfferModal listing={listing} />
+                  </>
                 )}
               </div>
             )}

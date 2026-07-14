@@ -21,4 +21,5 @@ export interface InventoryItem {
   image: string;
   attributes?: Attribute[];
   quantity: number;
+  locked?: boolean;
 }

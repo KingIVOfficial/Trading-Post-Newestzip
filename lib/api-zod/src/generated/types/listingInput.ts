@@ -5,13 +5,13 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Attribute } from './attribute';
-import type { CreateListingInputCategory } from './createListingInputCategory';
+import type { ListingInputCategory } from './listingInputCategory';
 
-export interface CreateListingInput {
+export interface ListingInput {
   sellerWallet: string;
   contractAddress: string;
   tokenId: string;
-  category: CreateListingInputCategory;
+  category: ListingInputCategory;
   name: string;
   description?: string;
   image: string;

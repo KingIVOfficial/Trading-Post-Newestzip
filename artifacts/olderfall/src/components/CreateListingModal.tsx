@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useWallet } from '@/contexts/WalletContext';
-import { InventoryItem, useCreateListing, getGetInventoryQueryKey } from '@workspace/api-client-react';
+import { InventoryItem, useCreateListing } from '@workspace/api-client-react';
 import { categoryLabel } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,7 +20,7 @@ import {
   DialogTrigger,
   DialogFooter
 } from '@/components/ui/dialog';
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 
@@ -41,8 +41,20 @@ const formSchema = z.object({
   path: ["openForTrade"]
 });
 
-export function CreateListingModal({ item }: { item: InventoryItem }) {
-  const [open, setOpen] = useState(false);
+interface CreateListingModalProps {
+  item: InventoryItem;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  defaultTradeMode?: boolean;
+}
+
+export function CreateListingModal({ item, open: controlledOpen, onOpenChange: controlledOnOpenChange, defaultTradeMode = false }: CreateListingModalProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = isControlled && controlledOnOpenChange ? controlledOnOpenChange : setInternalOpen;
+
   const { walletAddress } = useWallet();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -55,13 +67,34 @@ export function CreateListingModal({ item }: { item: InventoryItem }) {
       price: '',
       currency: 'ETH',
       sellNowPrice: '',
-      openForTrade: true,
+      openForTrade: defaultTradeMode,
       seeking: '',
       tradeNotes: '',
     },
   });
 
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        price: '',
+        currency: 'ETH',
+        sellNowPrice: '',
+        openForTrade: defaultTradeMode,
+        seeking: '',
+        tradeNotes: '',
+      });
+    }
+  }, [open, defaultTradeMode, form]);
+
   const watchTrade = form.watch('openForTrade');
+  const watchSellNowPrice = form.watch('sellNowPrice');
+
+  const getFeePreview = () => {
+    if (watchTrade && !watchSellNowPrice) return "Flat $0.02 trading post fee";
+    if (!watchTrade && watchSellNowPrice) return "2% marketplace fee on successful sale";
+    if (watchTrade && watchSellNowPrice) return "2% marketplace fee on sale, or $0.02 on trade";
+    return "";
+  };
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
     if (!walletAddress) return;
@@ -107,9 +140,11 @@ export function CreateListingModal({ item }: { item: InventoryItem }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="w-full">Create Listing</Button>
-      </DialogTrigger>
+      {!isControlled && (
+        <DialogTrigger asChild>
+          <Button variant="outline" className="w-full">Create Listing</Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>List Item</DialogTitle>
@@ -211,6 +246,12 @@ export function CreateListingModal({ item }: { item: InventoryItem }) {
                 </div>
               )}
             </div>
+
+            {getFeePreview() && (
+              <div className="bg-primary/5 border border-primary/20 rounded-sm p-3 mt-4 text-xs text-muted-foreground text-center font-mono">
+                {getFeePreview()}
+              </div>
+            )}
 
             <DialogFooter>
               <Button 

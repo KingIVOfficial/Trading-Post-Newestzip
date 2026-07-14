@@ -1,26 +1,33 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useWallet } from '@/contexts/WalletContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tent } from 'lucide-react';
+import { Tent, Loader2 } from 'lucide-react';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { useRequestAuthChallenge, useVerifyAuthSignature } from '@workspace/api-client-react';
+import { useToast } from '@/hooks/use-toast';
 
 const schema = z.object({
   wallet: z.string().regex(/^0x[a-fA-F0-9]{40}$/, "Invalid wallet address. Must start with 0x and be 42 characters long.")
 });
 
 export default function Connect() {
-  const { walletAddress, setWalletAddress } = useWallet();
+  const { walletAddress, login } = useWallet();
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [isSigning, setIsSigning] = useState(false);
+
+  const requestChallenge = useRequestAuthChallenge();
+  const verifySignature = useVerifyAuthSignature();
 
   useEffect(() => {
     if (walletAddress) {
-      setLocation('/inventory');
+      setLocation('/marketplace/fallens');
     }
   }, [walletAddress, setLocation]);
 
@@ -31,9 +38,45 @@ export default function Connect() {
     }
   });
 
-  const onSubmit = (values: z.infer<typeof schema>) => {
-    setWalletAddress(values.wallet);
-    setLocation('/inventory');
+  const onSubmit = async (values: z.infer<typeof schema>) => {
+    try {
+      setIsSigning(true);
+      
+      // 1. Request challenge
+      const challenge = await requestChallenge.mutateAsync({
+        data: { wallet: values.wallet }
+      });
+      
+      // 2. Sign with metamask (window.ethereum)
+      if (!window.ethereum) {
+        throw new Error("No crypto wallet found. Please install MetaMask or similar.");
+      }
+
+      const signature = await window.ethereum.request({
+        method: 'personal_sign',
+        params: [challenge.message, values.wallet],
+      });
+
+      if (!signature) throw new Error("Signature was rejected or failed");
+
+      // 3. Verify signature
+      const session = await verifySignature.mutateAsync({
+        data: { wallet: values.wallet, signature: signature as string }
+      });
+
+      // 4. Login and store in context/localStorage
+      login(session.wallet, session.token);
+      setLocation('/marketplace/fallens');
+      
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Authentication Failed",
+        description: err.message || "An error occurred during sign in."
+      });
+    } finally {
+      setIsSigning(false);
+    }
   };
 
   if (walletAddress) return null;
@@ -74,13 +117,15 @@ export default function Connect() {
                           placeholder="0x..." 
                           {...field} 
                           className="font-mono text-center h-12 bg-background/50 focus-visible:ring-primary/50"
+                          disabled={isSigning}
                         />
                       </FormControl>
                       <FormMessage className="text-center" />
                     </FormItem>
                   )}
                 />
-                <Button type="submit" className="w-full h-12 text-md">
+                <Button type="submit" className="w-full h-12 text-md" disabled={isSigning}>
+                  {isSigning && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Connect Wallet
                 </Button>
               </form>

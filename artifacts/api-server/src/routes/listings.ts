@@ -2,11 +2,15 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { randomUUID } from "crypto";
 import { eq } from "drizzle-orm";
-import { db, listingsTable } from "@workspace/db";
+import { db, listingsTable, salesTable } from "@workspace/db";
 import {
   GetListingsQueryParams,
   GetListingParams,
   CreateListingBody,
+  CancelListingParams,
+  CancelListingBody,
+  ExecuteListingParams,
+  ExecuteListingBody,
 } from "@workspace/api-zod";
 import { CONTRACT_REGISTRY } from "../lib/chains";
 
@@ -129,6 +133,133 @@ router.get("/:id", async (req: Request, res: Response) => {
   } catch (err) {
     req.log.error({ err }, "Failed to fetch listing");
     res.status(500).json({ error: "Failed to fetch listing" });
+  }
+});
+
+// ─── PATCH /listings/:id/cancel ──────────────────────────────────────────────
+
+router.patch("/:id/cancel", async (req: Request, res: Response) => {
+  const paramsParsed = CancelListingParams.safeParse(req.params);
+  if (!paramsParsed.success) {
+    res.status(400).json({ error: "Invalid listing id" });
+    return;
+  }
+
+  const bodyParsed = CancelListingBody.safeParse(req.body);
+  if (!bodyParsed.success) {
+    res.status(400).json({ error: bodyParsed.error.message });
+    return;
+  }
+
+  try {
+    const [row] = await db
+      .select()
+      .from(listingsTable)
+      .where(eq(listingsTable.id, paramsParsed.data.id));
+
+    if (!row) {
+      res.status(404).json({ error: "Listing not found" });
+      return;
+    }
+    if (row.sellerWallet.toLowerCase() !== bodyParsed.data.sellerWallet.toLowerCase()) {
+      res.status(403).json({ error: "Only the listing seller can cancel" });
+      return;
+    }
+    if (row.status !== "active") {
+      res.status(400).json({ error: "Listing is not active" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(listingsTable)
+      .set({ status: "cancelled" })
+      .where(eq(listingsTable.id, paramsParsed.data.id))
+      .returning();
+
+    res.json(serializeListing(updated));
+  } catch (err) {
+    req.log.error({ err }, "Failed to cancel listing");
+    res.status(500).json({ error: "Failed to cancel listing" });
+  }
+});
+
+// ─── POST /listings/:id/execute ───────────────────────────────────────────────
+// Records an on-chain sale: marks listing sold, persists fee record.
+
+const MARKETPLACE_FEE_PERCENT = 0.02; // 2%
+const TRADING_POST_FLAT_FEE = "0.02"; // $0.02 equivalent
+
+router.post("/:id/execute", async (req: Request, res: Response) => {
+  const paramsParsed = ExecuteListingParams.safeParse(req.params);
+  if (!paramsParsed.success) {
+    res.status(400).json({ error: "Invalid listing id" });
+    return;
+  }
+
+  const bodyParsed = ExecuteListingBody.safeParse(req.body);
+  if (!bodyParsed.success) {
+    res.status(400).json({ error: bodyParsed.error.message });
+    return;
+  }
+
+  const { buyerWallet, txHash } = bodyParsed.data;
+  const feeWallet = process.env.FEE_WALLET_ADDRESS ?? "";
+
+  try {
+    const [listing] = await db
+      .select()
+      .from(listingsTable)
+      .where(eq(listingsTable.id, paramsParsed.data.id));
+
+    if (!listing) {
+      res.status(404).json({ error: "Listing not found" });
+      return;
+    }
+    if (listing.status !== "active") {
+      res.status(400).json({ error: "Listing is not active" });
+      return;
+    }
+
+    // Calculate fee
+    let feeAmount: string;
+    if (listing.openForTrade) {
+      feeAmount = TRADING_POST_FLAT_FEE;
+    } else {
+      const price = parseFloat(listing.sellNowPrice ?? listing.price ?? "0");
+      feeAmount = (price * MARKETPLACE_FEE_PERCENT).toFixed(6);
+    }
+
+    // Mark listing as completed
+    await db
+      .update(listingsTable)
+      .set({ status: "completed" })
+      .where(eq(listingsTable.id, paramsParsed.data.id));
+
+    // Record the sale
+    const saleId = randomUUID();
+    await db.insert(salesTable).values({
+      id: saleId,
+      listingId: listing.id,
+      sellerWallet: listing.sellerWallet,
+      buyerWallet: buyerWallet.toLowerCase(),
+      txHash,
+      feeAmount,
+      feeWallet,
+      status: "completed",
+    });
+
+    res.json({
+      listingId: listing.id,
+      sellerWallet: listing.sellerWallet,
+      buyerWallet: buyerWallet.toLowerCase(),
+      txHash,
+      feeAmount,
+      feeWallet,
+      status: "completed",
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to execute listing");
+    res.status(500).json({ error: "Failed to execute listing" });
   }
 });
 

@@ -16,10 +16,52 @@ export const GetHealthResponse = zod.object({
 
 
 /**
+ * @summary Generate a sign-in challenge nonce for a wallet address
+ */
+export const RequestAuthChallengeBody = zod.object({
+  "wallet": zod.string()
+})
+
+export const RequestAuthChallengeResponse = zod.object({
+  "nonce": zod.string(),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Verify a signed challenge and return a session token
+ */
+export const VerifyAuthSignatureBody = zod.object({
+  "wallet": zod.string(),
+  "signature": zod.string()
+})
+
+export const VerifyAuthSignatureResponse = zod.object({
+  "token": zod.string(),
+  "wallet": zod.string()
+})
+
+
+/**
+ * @summary Marketplace stats – counts by status and category
+ */
+export const GetStatsResponse = zod.object({
+  "totalActive": zod.number(),
+  "totalTrades": zod.number(),
+  "totalSold": zod.number(),
+  "byCategory": zod.array(zod.object({
+  "category": zod.string(),
+  "count": zod.number()
+}))
+})
+
+
+/**
  * @summary Fetch on-chain inventory for a wallet
  */
 export const GetInventoryQueryParams = zod.object({
-  "wallet": zod.coerce.string()
+  "wallet": zod.coerce.string(),
+  "category": zod.coerce.string().optional()
 })
 
 export const GetInventoryResponseItem = zod.object({
@@ -36,7 +78,8 @@ export const GetInventoryResponseItem = zod.object({
   "trait_type": zod.string(),
   "value": zod.string()
 })).optional(),
-  "quantity": zod.number()
+  "quantity": zod.number(),
+  "locked": zod.boolean().optional()
 })
 export const GetInventoryResponse = zod.array(GetInventoryResponseItem)
 
@@ -160,6 +203,68 @@ export const GetListingResponse = zod.object({
   "tradeNotes": zod.string().optional(),
   "status": zod.enum(['active', 'completed', 'cancelled']),
   "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Cancel an active listing (seller only)
+ */
+export const CancelListingParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const CancelListingBody = zod.object({
+  "sellerWallet": zod.string()
+})
+
+export const CancelListingResponse = zod.object({
+  "id": zod.string(),
+  "sellerWallet": zod.string(),
+  "contractAddress": zod.string(),
+  "tokenId": zod.string(),
+  "category": zod.enum(['elf_fallen', 'vamp_fallen', 'armor', 'weapon', 'moonbeam_fallen', 'n3mus_fallen', 'booster', 'nova_fallen', 'skale_fallen']),
+  "chain": zod.enum(['polygon', 'moonbeam', 'arbitrum_nova', 'skale']).optional(),
+  "tokenStandard": zod.enum(['ERC721', 'ERC1155']).optional(),
+  "name": zod.string(),
+  "description": zod.string().optional(),
+  "image": zod.string(),
+  "attributes": zod.array(zod.object({
+  "trait_type": zod.string(),
+  "value": zod.string()
+})).optional(),
+  "quantity": zod.number(),
+  "price": zod.string().optional(),
+  "currency": zod.string().optional(),
+  "sellNowPrice": zod.string().optional(),
+  "openForTrade": zod.boolean(),
+  "seeking": zod.string().optional(),
+  "tradeNotes": zod.string().optional(),
+  "status": zod.enum(['active', 'completed', 'cancelled']),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Execute a marketplace sale (record on-chain tx, mark sold, apply fee)
+ */
+export const ExecuteListingParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ExecuteListingBody = zod.object({
+  "buyerWallet": zod.string(),
+  "txHash": zod.string(),
+  "quantity": zod.number().optional()
+})
+
+export const ExecuteListingResponse = zod.object({
+  "listingId": zod.string(),
+  "sellerWallet": zod.string(),
+  "buyerWallet": zod.string(),
+  "txHash": zod.string(),
+  "feeAmount": zod.string(),
+  "feeWallet": zod.string(),
+  "status": zod.string()
 })
 
 

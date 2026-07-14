@@ -5,11 +5,12 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export * from './acceptOfferInput';
 export * from './attribute';
-export * from './createListingInput';
-export * from './createListingInputCategory';
-export * from './createOfferInput';
+export * from './authChallenge';
+export * from './authChallengeInput';
+export * from './authSession';
+export * from './authVerifyInput';
+export * from './categoryCount';
 export * from './getInventoryParams';
 export * from './getListingsParams';
 export * from './getOffersParams';
@@ -19,9 +20,17 @@ export * from './inventoryItemCategory';
 export * from './inventoryItemChain';
 export * from './inventoryItemTokenStandard';
 export * from './listing';
+export * from './listingCancelInput';
 export * from './listingCategory';
 export * from './listingChain';
+export * from './listingExecuteInput';
+export * from './listingInput';
+export * from './listingInputCategory';
 export * from './listingStatus';
 export * from './listingTokenStandard';
+export * from './marketplaceStats';
 export * from './offer';
+export * from './offerAcceptInput';
+export * from './offerInput';
 export * from './offerStatus';
+export * from './saleRecord';

@@ -5,10 +5,10 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type CreateListingInputCategory = typeof CreateListingInputCategory[keyof typeof CreateListingInputCategory];
+export type ListingInputCategory = typeof ListingInputCategory[keyof typeof ListingInputCategory];
 
 
-export const CreateListingInputCategory = {
+export const ListingInputCategory = {
   elf_fallen: 'elf_fallen',
   vamp_fallen: 'vamp_fallen',
   armor: 'armor',

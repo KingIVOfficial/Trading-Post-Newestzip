@@ -19,16 +19,24 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AcceptOfferInput,
-  CreateListingInput,
-  CreateOfferInput,
+  AuthChallenge,
+  AuthChallengeInput,
+  AuthSession,
+  AuthVerifyInput,
   GetInventoryParams,
   GetListingsParams,
   GetOffersParams,
   HealthStatus,
   InventoryItem,
   Listing,
-  Offer
+  ListingCancelInput,
+  ListingExecuteInput,
+  ListingInput,
+  MarketplaceStats,
+  Offer,
+  OfferAcceptInput,
+  OfferInput,
+  SaleRecord
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -123,6 +131,225 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetHealthQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestAuthChallengeUrl = () => {
+
+
+
+
+  return `/api/auth/challenge`
+}
+
+/**
+ * @summary Generate a sign-in challenge nonce for a wallet address
+ */
+export const requestAuthChallenge = async (authChallengeInput: AuthChallengeInput, options?: RequestInit): Promise<AuthChallenge> => {
+
+  return customFetch<AuthChallenge>(getRequestAuthChallengeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(authChallengeInput)
+  }
+);}
+
+
+
+
+
+export const getRequestAuthChallengeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAuthChallenge>>, TError,{data: BodyType<AuthChallengeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestAuthChallenge>>, TError,{data: BodyType<AuthChallengeInput>}, TContext> => {
+
+const mutationKey = ['requestAuthChallenge'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestAuthChallenge>>, {data: BodyType<AuthChallengeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestAuthChallenge(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestAuthChallengeMutationResult = NonNullable<Awaited<ReturnType<typeof requestAuthChallenge>>>
+    export type RequestAuthChallengeMutationBody = BodyType<AuthChallengeInput>
+    export type RequestAuthChallengeMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate a sign-in challenge nonce for a wallet address
+ */
+export const useRequestAuthChallenge = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAuthChallenge>>, TError,{data: BodyType<AuthChallengeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestAuthChallenge>>,
+        TError,
+        {data: BodyType<AuthChallengeInput>},
+        TContext
+      > => {
+      return useMutation(getRequestAuthChallengeMutationOptions(options));
+    }
+
+export const getVerifyAuthSignatureUrl = () => {
+
+
+
+
+  return `/api/auth/verify`
+}
+
+/**
+ * @summary Verify a signed challenge and return a session token
+ */
+export const verifyAuthSignature = async (authVerifyInput: AuthVerifyInput, options?: RequestInit): Promise<AuthSession> => {
+
+  return customFetch<AuthSession>(getVerifyAuthSignatureUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(authVerifyInput)
+  }
+);}
+
+
+
+
+
+export const getVerifyAuthSignatureMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAuthSignature>>, TError,{data: BodyType<AuthVerifyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyAuthSignature>>, TError,{data: BodyType<AuthVerifyInput>}, TContext> => {
+
+const mutationKey = ['verifyAuthSignature'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyAuthSignature>>, {data: BodyType<AuthVerifyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  verifyAuthSignature(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyAuthSignatureMutationResult = NonNullable<Awaited<ReturnType<typeof verifyAuthSignature>>>
+    export type VerifyAuthSignatureMutationBody = BodyType<AuthVerifyInput>
+    export type VerifyAuthSignatureMutationError = ErrorType<void>
+
+    /**
+ * @summary Verify a signed challenge and return a session token
+ */
+export const useVerifyAuthSignature = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAuthSignature>>, TError,{data: BodyType<AuthVerifyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof verifyAuthSignature>>,
+        TError,
+        {data: BodyType<AuthVerifyInput>},
+        TContext
+      > => {
+      return useMutation(getVerifyAuthSignatureMutationOptions(options));
+    }
+
+export const getGetStatsUrl = () => {
+
+
+
+
+  return `/api/stats`
+}
+
+/**
+ * @summary Marketplace stats – counts by status and category
+ */
+export const getStats = async ( options?: RequestInit): Promise<MarketplaceStats> => {
+
+  return customFetch<MarketplaceStats>(getGetStatsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStatsQueryKey = () => {
+    return [
+    `/api/stats`
+    ] as const;
+    }
+
+
+export const getGetStatsQueryOptions = <TData = Awaited<ReturnType<typeof getStats>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStatsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStats>>> = ({ signal }) => getStats({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getStats>>>
+export type GetStatsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Marketplace stats – counts by status and category
+ */
+
+export function useGetStats<TData = Awaited<ReturnType<typeof getStats>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStatsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -314,14 +541,14 @@ export const getCreateListingUrl = () => {
 /**
  * @summary Create a new listing
  */
-export const createListing = async (createListingInput: CreateListingInput, options?: RequestInit): Promise<Listing> => {
+export const createListing = async (listingInput: ListingInput, options?: RequestInit): Promise<Listing> => {
 
   return customFetch<Listing>(getCreateListingUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(createListingInput)
+    body: JSON.stringify(listingInput)
   }
 );}
 
@@ -330,8 +557,8 @@ export const createListing = async (createListingInput: CreateListingInput, opti
 
 
 export const getCreateListingMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createListing>>, TError,{data: BodyType<CreateListingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createListing>>, TError,{data: BodyType<CreateListingInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createListing>>, TError,{data: BodyType<ListingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createListing>>, TError,{data: BodyType<ListingInput>}, TContext> => {
 
 const mutationKey = ['createListing'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -343,7 +570,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createListing>>, {data: BodyType<CreateListingInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createListing>>, {data: BodyType<ListingInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  createListing(data,requestOptions)
@@ -357,18 +584,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateListingMutationResult = NonNullable<Awaited<ReturnType<typeof createListing>>>
-    export type CreateListingMutationBody = BodyType<CreateListingInput>
+    export type CreateListingMutationBody = BodyType<ListingInput>
     export type CreateListingMutationError = ErrorType<unknown>
 
     /**
  * @summary Create a new listing
  */
 export const useCreateListing = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createListing>>, TError,{data: BodyType<CreateListingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createListing>>, TError,{data: BodyType<ListingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createListing>>,
         TError,
-        {data: BodyType<CreateListingInput>},
+        {data: BodyType<ListingInput>},
         TContext
       > => {
       return useMutation(getCreateListingMutationOptions(options));
@@ -450,6 +677,150 @@ export function useGetListing<TData = Awaited<ReturnType<typeof getListing>>, TE
 
 
 
+
+export const getCancelListingUrl = (id: string,) => {
+
+
+
+
+  return `/api/listings/${id}/cancel`
+}
+
+/**
+ * @summary Cancel an active listing (seller only)
+ */
+export const cancelListing = async (id: string,
+    listingCancelInput: ListingCancelInput, options?: RequestInit): Promise<Listing> => {
+
+  return customFetch<Listing>(getCancelListingUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(listingCancelInput)
+  }
+);}
+
+
+
+
+
+export const getCancelListingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelListing>>, TError,{id: string;data: BodyType<ListingCancelInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelListing>>, TError,{id: string;data: BodyType<ListingCancelInput>}, TContext> => {
+
+const mutationKey = ['cancelListing'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelListing>>, {id: string;data: BodyType<ListingCancelInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  cancelListing(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelListingMutationResult = NonNullable<Awaited<ReturnType<typeof cancelListing>>>
+    export type CancelListingMutationBody = BodyType<ListingCancelInput>
+    export type CancelListingMutationError = ErrorType<void>
+
+    /**
+ * @summary Cancel an active listing (seller only)
+ */
+export const useCancelListing = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelListing>>, TError,{id: string;data: BodyType<ListingCancelInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelListing>>,
+        TError,
+        {id: string;data: BodyType<ListingCancelInput>},
+        TContext
+      > => {
+      return useMutation(getCancelListingMutationOptions(options));
+    }
+
+export const getExecuteListingUrl = (id: string,) => {
+
+
+
+
+  return `/api/listings/${id}/execute`
+}
+
+/**
+ * @summary Execute a marketplace sale (record on-chain tx, mark sold, apply fee)
+ */
+export const executeListing = async (id: string,
+    listingExecuteInput: ListingExecuteInput, options?: RequestInit): Promise<SaleRecord> => {
+
+  return customFetch<SaleRecord>(getExecuteListingUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(listingExecuteInput)
+  }
+);}
+
+
+
+
+
+export const getExecuteListingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeListing>>, TError,{id: string;data: BodyType<ListingExecuteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof executeListing>>, TError,{id: string;data: BodyType<ListingExecuteInput>}, TContext> => {
+
+const mutationKey = ['executeListing'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof executeListing>>, {id: string;data: BodyType<ListingExecuteInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  executeListing(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExecuteListingMutationResult = NonNullable<Awaited<ReturnType<typeof executeListing>>>
+    export type ExecuteListingMutationBody = BodyType<ListingExecuteInput>
+    export type ExecuteListingMutationError = ErrorType<void>
+
+    /**
+ * @summary Execute a marketplace sale (record on-chain tx, mark sold, apply fee)
+ */
+export const useExecuteListing = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeListing>>, TError,{id: string;data: BodyType<ListingExecuteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof executeListing>>,
+        TError,
+        {id: string;data: BodyType<ListingExecuteInput>},
+        TContext
+      > => {
+      return useMutation(getExecuteListingMutationOptions(options));
+    }
 
 export const getGetOffersUrl = (params: GetOffersParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -546,14 +917,14 @@ export const getCreateOfferUrl = () => {
 /**
  * @summary Create an offer on a listing
  */
-export const createOffer = async (createOfferInput: CreateOfferInput, options?: RequestInit): Promise<Offer> => {
+export const createOffer = async (offerInput: OfferInput, options?: RequestInit): Promise<Offer> => {
 
   return customFetch<Offer>(getCreateOfferUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(createOfferInput)
+    body: JSON.stringify(offerInput)
   }
 );}
 
@@ -562,8 +933,8 @@ export const createOffer = async (createOfferInput: CreateOfferInput, options?: 
 
 
 export const getCreateOfferMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,{data: BodyType<CreateOfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,{data: BodyType<CreateOfferInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,{data: BodyType<OfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,{data: BodyType<OfferInput>}, TContext> => {
 
 const mutationKey = ['createOffer'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -575,7 +946,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOffer>>, {data: BodyType<CreateOfferInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOffer>>, {data: BodyType<OfferInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  createOffer(data,requestOptions)
@@ -589,18 +960,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateOfferMutationResult = NonNullable<Awaited<ReturnType<typeof createOffer>>>
-    export type CreateOfferMutationBody = BodyType<CreateOfferInput>
+    export type CreateOfferMutationBody = BodyType<OfferInput>
     export type CreateOfferMutationError = ErrorType<unknown>
 
     /**
  * @summary Create an offer on a listing
  */
 export const useCreateOffer = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,{data: BodyType<CreateOfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,{data: BodyType<OfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createOffer>>,
         TError,
-        {data: BodyType<CreateOfferInput>},
+        {data: BodyType<OfferInput>},
         TContext
       > => {
       return useMutation(getCreateOfferMutationOptions(options));
@@ -618,14 +989,14 @@ export const getAcceptOfferUrl = (id: string,) => {
  * @summary Accept an offer (seller only)
  */
 export const acceptOffer = async (id: string,
-    acceptOfferInput: AcceptOfferInput, options?: RequestInit): Promise<Offer> => {
+    offerAcceptInput: OfferAcceptInput, options?: RequestInit): Promise<Offer> => {
 
   return customFetch<Offer>(getAcceptOfferUrl(id),
   {
     ...options,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(acceptOfferInput)
+    body: JSON.stringify(offerAcceptInput)
   }
 );}
 
@@ -634,8 +1005,8 @@ export const acceptOffer = async (id: string,
 
 
 export const getAcceptOfferMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,{id: string;data: BodyType<AcceptOfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,{id: string;data: BodyType<AcceptOfferInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,{id: string;data: BodyType<OfferAcceptInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,{id: string;data: BodyType<OfferAcceptInput>}, TContext> => {
 
 const mutationKey = ['acceptOffer'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -647,7 +1018,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptOffer>>, {id: string;data: BodyType<AcceptOfferInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptOffer>>, {id: string;data: BodyType<OfferAcceptInput>}> = (props) => {
           const {id,data} = props ?? {};
 
           return  acceptOffer(id,data,requestOptions)
@@ -661,18 +1032,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AcceptOfferMutationResult = NonNullable<Awaited<ReturnType<typeof acceptOffer>>>
-    export type AcceptOfferMutationBody = BodyType<AcceptOfferInput>
+    export type AcceptOfferMutationBody = BodyType<OfferAcceptInput>
     export type AcceptOfferMutationError = ErrorType<void>
 
     /**
  * @summary Accept an offer (seller only)
  */
 export const useAcceptOffer = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,{id: string;data: BodyType<AcceptOfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,{id: string;data: BodyType<OfferAcceptInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof acceptOffer>>,
         TError,
-        {id: string;data: BodyType<AcceptOfferInput>},
+        {id: string;data: BodyType<OfferAcceptInput>},
         TContext
       > => {
       return useMutation(getAcceptOfferMutationOptions(options));

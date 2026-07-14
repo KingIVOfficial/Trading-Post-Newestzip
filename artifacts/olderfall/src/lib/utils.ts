@@ -18,7 +18,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   moonbeam_fallen: 'Moonbeam Fallen',
   n3mus_fallen:    'N3mus Fallen',
   nova_fallen:     'Nova Fallen',
-  skale_fallen:    'Skale Fallen',
+  skale_fallen:    'SKALE Fallen',
   armor:           'Armor',
   weapon:          'Weapon',
   booster:         'Booster',
@@ -29,13 +29,23 @@ export function categoryLabel(category: string | undefined): string {
   return CATEGORY_LABELS[category] ?? category;
 }
 
+export function getCategoriesForSlug(slug: string): string[] {
+  switch (slug) {
+    case 'fallens': return ['elf_fallen', 'vamp_fallen', 'moonbeam_fallen', 'n3mus_fallen', 'nova_fallen', 'skale_fallen'];
+    case 'armor': return ['armor'];
+    case 'weapons': return ['weapon'];
+    case 'boosters': return ['booster'];
+    default: return [];
+  }
+}
+
 // ─── Chain display helpers ────────────────────────────────────────────────────
 
 export const CHAIN_LABELS: Record<string, string> = {
   polygon:       'Polygon',
   moonbeam:      'Moonbeam',
   arbitrum_nova: 'Arbitrum Nova',
-  skale:         'SKALE Nebula',
+  skale:         'SKALE',
 };
 
 export const CHAIN_COLORS: Record<string, string> = {

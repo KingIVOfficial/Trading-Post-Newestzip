@@ -7,4 +7,5 @@
 
 export type GetInventoryParams = {
 wallet: string;
+category?: string;
 };
