@@ -18,34 +18,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthStatus'
 
-  /auth/challenge:
+  /auth/login:
     post:
-      operationId: requestAuthChallenge
-      summary: Generate a sign-in challenge nonce for a wallet address
+      operationId: login
+      summary: Issue a session token for a pasted wallet address
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AuthChallengeInput'
-      responses:
-        '200':
-          description: Challenge nonce to sign
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthChallenge'
-
-  /auth/verify:
-    post:
-      operationId: verifyAuthSignature
-      summary: Verify a signed challenge and return a session token
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AuthVerifyInput'
+              $ref: '#/components/schemas/LoginInput'
       responses:
         '200':
           description: Session token
@@ -53,8 +35,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthSession'
-        '401':
-          description: Invalid signature
+        '400':
+          description: Invalid wallet address
 
   /stats:
     get:
@@ -298,34 +280,12 @@ components:
 
     # ── Auth ──────────────────────────────────────────────────────────────────
 
-    AuthChallengeInput:
+    LoginInput:
       type: object
       required:
         - wallet
       properties:
         wallet:
-          type: string
-
-    AuthChallenge:
-      type: object
-      required:
-        - nonce
-        - message
-      properties:
-        nonce:
-          type: string
-        message:
-          type: string
-
-    AuthVerifyInput:
-      type: object
-      required:
-        - wallet
-        - signature
-      properties:
-        wallet:
-          type: string
-        signature:
           type: string
 
     AuthSession:

@@ -6,10 +6,7 @@
  */
 
 export * from './attribute';
-export * from './authChallenge';
-export * from './authChallengeInput';
 export * from './authSession';
-export * from './authVerifyInput';
 export * from './categoryCount';
 export * from './getInventoryParams';
 export * from './getListingsParams';
@@ -28,6 +25,7 @@ export * from './listingInput';
 export * from './listingInputCategory';
 export * from './listingStatus';
 export * from './listingTokenStandard';
+export * from './loginInput';
 export * from './marketplaceStats';
 export * from './offer';
 export * from './offerAcceptInput';

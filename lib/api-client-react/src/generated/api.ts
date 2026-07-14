@@ -19,10 +19,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AuthChallenge,
-  AuthChallengeInput,
   AuthSession,
-  AuthVerifyInput,
   GetInventoryParams,
   GetListingsParams,
   GetOffersParams,
@@ -32,6 +29,7 @@ import type {
   ListingCancelInput,
   ListingExecuteInput,
   ListingInput,
+  LoginInput,
   MarketplaceStats,
   Offer,
   OfferAcceptInput,
@@ -143,25 +141,25 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
 
 
-export const getRequestAuthChallengeUrl = () => {
+export const getLoginUrl = () => {
 
 
 
 
-  return `/api/auth/challenge`
+  return `/api/auth/login`
 }
 
 /**
- * @summary Generate a sign-in challenge nonce for a wallet address
+ * @summary Issue a session token for a pasted wallet address
  */
-export const requestAuthChallenge = async (authChallengeInput: AuthChallengeInput, options?: RequestInit): Promise<AuthChallenge> => {
+export const login = async (loginInput: LoginInput, options?: RequestInit): Promise<AuthSession> => {
 
-  return customFetch<AuthChallenge>(getRequestAuthChallengeUrl(),
+  return customFetch<AuthSession>(getLoginUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(authChallengeInput)
+    body: JSON.stringify(loginInput)
   }
 );}
 
@@ -169,11 +167,11 @@ export const requestAuthChallenge = async (authChallengeInput: AuthChallengeInpu
 
 
 
-export const getRequestAuthChallengeMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAuthChallenge>>, TError,{data: BodyType<AuthChallengeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof requestAuthChallenge>>, TError,{data: BodyType<AuthChallengeInput>}, TContext> => {
+export const getLoginMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: BodyType<LoginInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: BodyType<LoginInput>}, TContext> => {
 
-const mutationKey = ['requestAuthChallenge'];
+const mutationKey = ['login'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -183,10 +181,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestAuthChallenge>>, {data: BodyType<AuthChallengeInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof login>>, {data: BodyType<LoginInput>}> = (props) => {
           const {data} = props ?? {};
 
-          return  requestAuthChallenge(data,requestOptions)
+          return  login(data,requestOptions)
         }
 
 
@@ -196,93 +194,22 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type RequestAuthChallengeMutationResult = NonNullable<Awaited<ReturnType<typeof requestAuthChallenge>>>
-    export type RequestAuthChallengeMutationBody = BodyType<AuthChallengeInput>
-    export type RequestAuthChallengeMutationError = ErrorType<unknown>
+    export type LoginMutationResult = NonNullable<Awaited<ReturnType<typeof login>>>
+    export type LoginMutationBody = BodyType<LoginInput>
+    export type LoginMutationError = ErrorType<void>
 
     /**
- * @summary Generate a sign-in challenge nonce for a wallet address
+ * @summary Issue a session token for a pasted wallet address
  */
-export const useRequestAuthChallenge = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAuthChallenge>>, TError,{data: BodyType<AuthChallengeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useLogin = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: BodyType<LoginInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof requestAuthChallenge>>,
+        Awaited<ReturnType<typeof login>>,
         TError,
-        {data: BodyType<AuthChallengeInput>},
+        {data: BodyType<LoginInput>},
         TContext
       > => {
-      return useMutation(getRequestAuthChallengeMutationOptions(options));
-    }
-
-export const getVerifyAuthSignatureUrl = () => {
-
-
-
-
-  return `/api/auth/verify`
-}
-
-/**
- * @summary Verify a signed challenge and return a session token
- */
-export const verifyAuthSignature = async (authVerifyInput: AuthVerifyInput, options?: RequestInit): Promise<AuthSession> => {
-
-  return customFetch<AuthSession>(getVerifyAuthSignatureUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(authVerifyInput)
-  }
-);}
-
-
-
-
-
-export const getVerifyAuthSignatureMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAuthSignature>>, TError,{data: BodyType<AuthVerifyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof verifyAuthSignature>>, TError,{data: BodyType<AuthVerifyInput>}, TContext> => {
-
-const mutationKey = ['verifyAuthSignature'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyAuthSignature>>, {data: BodyType<AuthVerifyInput>}> = (props) => {
-          const {data} = props ?? {};
-
-          return  verifyAuthSignature(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type VerifyAuthSignatureMutationResult = NonNullable<Awaited<ReturnType<typeof verifyAuthSignature>>>
-    export type VerifyAuthSignatureMutationBody = BodyType<AuthVerifyInput>
-    export type VerifyAuthSignatureMutationError = ErrorType<void>
-
-    /**
- * @summary Verify a signed challenge and return a session token
- */
-export const useVerifyAuthSignature = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAuthSignature>>, TError,{data: BodyType<AuthVerifyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof verifyAuthSignature>>,
-        TError,
-        {data: BodyType<AuthVerifyInput>},
-        TContext
-      > => {
-      return useMutation(getVerifyAuthSignatureMutationOptions(options));
+      return useMutation(getLoginMutationOptions(options));
     }
 
 export const getGetStatsUrl = () => {

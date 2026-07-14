@@ -8,18 +8,8 @@ export interface HealthStatus {
   status: string;
 }
 
-export interface AuthChallengeInput {
+export interface LoginInput {
   wallet: string;
-}
-
-export interface AuthChallenge {
-  nonce: string;
-  message: string;
-}
-
-export interface AuthVerifyInput {
-  wallet: string;
-  signature: string;
 }
 
 export interface AuthSession {

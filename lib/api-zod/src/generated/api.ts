@@ -16,27 +16,13 @@ export const GetHealthResponse = zod.object({
 
 
 /**
- * @summary Generate a sign-in challenge nonce for a wallet address
+ * @summary Issue a session token for a pasted wallet address
  */
-export const RequestAuthChallengeBody = zod.object({
+export const LoginBody = zod.object({
   "wallet": zod.string()
 })
 
-export const RequestAuthChallengeResponse = zod.object({
-  "nonce": zod.string(),
-  "message": zod.string()
-})
-
-
-/**
- * @summary Verify a signed challenge and return a session token
- */
-export const VerifyAuthSignatureBody = zod.object({
-  "wallet": zod.string(),
-  "signature": zod.string()
-})
-
-export const VerifyAuthSignatureResponse = zod.object({
+export const LoginResponse = zod.object({
   "token": zod.string(),
   "wallet": zod.string()
 })
