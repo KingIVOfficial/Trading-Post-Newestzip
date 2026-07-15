@@ -20,6 +20,25 @@ const ERC1155_ABI = [
   "function uri(uint256 tokenId) view returns (string)",
 ];
 
+// ─── Etherscan rate limiter ───────────────────────────────────────────────────
+// The Etherscan API plan allows 3 requests/sec. With 8 concurrent contract
+// queries all firing at once, most fail with "Max calls per sec rate limit
+// reached".  This simple promise-chain serializer gates every Etherscan call
+// so they start at most one per 400 ms (~2.5/sec), staying safely under the
+// limit without requiring a true token-bucket.
+
+let _etherscanChain: Promise<void> = Promise.resolve();
+
+function withEtherscanRateLimit<T>(fn: () => Promise<T>): Promise<T> {
+  const result = _etherscanChain.then(() => fn());
+  // Advance the shared chain by 400 ms after each call begins (success or fail).
+  _etherscanChain = result.then(
+    () => new Promise<void>((r) => setTimeout(r, 400)),
+    () => new Promise<void>((r) => setTimeout(r, 400)),
+  );
+  return result;
+}
+
 // ─── Etherscan API v2 helpers ─────────────────────────────────────────────────
 
 /**
@@ -33,40 +52,42 @@ async function fetchERC721ViaEtherscan(
   chainId: number,
   apiKey: string,
 ): Promise<string[]> {
-  try {
-    const url = new URL(ETHERSCAN_V2);
-    url.searchParams.set("chainid", String(chainId));
-    url.searchParams.set("module", "account");
-    url.searchParams.set("action", "tokennfttx");
-    url.searchParams.set("contractaddress", contractAddress);
-    url.searchParams.set("address", wallet);
-    url.searchParams.set("sort", "asc");
-    url.searchParams.set("apikey", apiKey);
+  return withEtherscanRateLimit(async () => {
+    try {
+      const url = new URL(ETHERSCAN_V2);
+      url.searchParams.set("chainid", String(chainId));
+      url.searchParams.set("module", "account");
+      url.searchParams.set("action", "tokennfttx");
+      url.searchParams.set("contractaddress", contractAddress);
+      url.searchParams.set("address", wallet);
+      url.searchParams.set("sort", "asc");
+      url.searchParams.set("apikey", apiKey);
 
-    const resp = await fetch(url.toString(), { signal: AbortSignal.timeout(15000) });
-    if (!resp.ok) return [];
+      const resp = await fetch(url.toString(), { signal: AbortSignal.timeout(15000) });
+      if (!resp.ok) return [];
 
-    const data = (await resp.json()) as {
-      status: string;
-      result: { from: string; to: string; tokenID: string }[] | string;
-    };
+      const data = (await resp.json()) as {
+        status: string;
+        result: { from: string; to: string; tokenID: string }[] | string;
+      };
 
-    if (data.status !== "1" || !Array.isArray(data.result)) return [];
+      if (data.status !== "1" || !Array.isArray(data.result)) return [];
 
-    // The result is sorted ascending; the last entry per tokenId is the
-    // authoritative owner record.
-    const lastTo = new Map<string, string>();
-    for (const tx of data.result) {
-      lastTo.set(tx.tokenID, tx.to.toLowerCase());
+      // The result is sorted ascending; the last entry per tokenId is the
+      // authoritative owner record.
+      const lastTo = new Map<string, string>();
+      for (const tx of data.result) {
+        lastTo.set(tx.tokenID, tx.to.toLowerCase());
+      }
+
+      const walletLc = wallet.toLowerCase();
+      return Array.from(lastTo.entries())
+        .filter(([, to]) => to === walletLc)
+        .map(([tokenId]) => tokenId);
+    } catch {
+      return [];
     }
-
-    const walletLc = wallet.toLowerCase();
-    return Array.from(lastTo.entries())
-      .filter(([, to]) => to === walletLc)
-      .map(([tokenId]) => tokenId);
-  } catch {
-    return [];
-  }
+  });
 }
 
 /**
@@ -79,59 +100,59 @@ async function fetchERC1155ViaEtherscan(
   chainId: number,
   apiKey: string,
 ): Promise<{ tokenId: string; balance: bigint }[]> {
-  try {
-    const url = new URL(ETHERSCAN_V2);
-    url.searchParams.set("chainid", String(chainId));
-    url.searchParams.set("module", "account");
-    url.searchParams.set("action", "token1155tx");
-    url.searchParams.set("contractaddress", contractAddress);
-    url.searchParams.set("address", wallet);
-    url.searchParams.set("sort", "asc");
-    url.searchParams.set("apikey", apiKey);
+  return withEtherscanRateLimit(async () => {
+    try {
+      const url = new URL(ETHERSCAN_V2);
+      url.searchParams.set("chainid", String(chainId));
+      url.searchParams.set("module", "account");
+      url.searchParams.set("action", "token1155tx");
+      url.searchParams.set("contractaddress", contractAddress);
+      url.searchParams.set("address", wallet);
+      url.searchParams.set("sort", "asc");
+      url.searchParams.set("apikey", apiKey);
 
-    const resp = await fetch(url.toString(), { signal: AbortSignal.timeout(15000) });
-    if (!resp.ok) return [];
+      const resp = await fetch(url.toString(), { signal: AbortSignal.timeout(15000) });
+      if (!resp.ok) return [];
 
-    const data = (await resp.json()) as {
-      status: string;
-      result:
-        | { from: string; to: string; tokenID: string; tokenValue: string }[]
-        | string;
-    };
+      const data = (await resp.json()) as {
+        status: string;
+        result:
+          | { from: string; to: string; tokenID: string; tokenValue: string }[]
+          | string;
+      };
 
-    if (data.status !== "1" || !Array.isArray(data.result)) return [];
+      if (data.status !== "1" || !Array.isArray(data.result)) return [];
 
-    const balances = new Map<string, bigint>();
-    const walletLc = wallet.toLowerCase();
+      const balances = new Map<string, bigint>();
+      const walletLc = wallet.toLowerCase();
 
-    for (const tx of data.result) {
-      const prev = balances.get(tx.tokenID) ?? 0n;
-      const qty = BigInt(tx.tokenValue || "0");
-      if (tx.to.toLowerCase() === walletLc) {
-        balances.set(tx.tokenID, prev + qty);
-      } else if (tx.from.toLowerCase() === walletLc) {
-        balances.set(tx.tokenID, prev - qty);
+      for (const tx of data.result) {
+        const prev = balances.get(tx.tokenID) ?? 0n;
+        const qty = BigInt(tx.tokenValue || "0");
+        if (tx.to.toLowerCase() === walletLc) {
+          balances.set(tx.tokenID, prev + qty);
+        } else if (tx.from.toLowerCase() === walletLc) {
+          balances.set(tx.tokenID, prev - qty);
+        }
       }
-    }
 
-    return Array.from(balances.entries())
-      .filter(([, bal]) => bal > 0n)
-      .map(([tokenId, balance]) => ({ tokenId, balance }));
-  } catch {
-    return [];
-  }
+      return Array.from(balances.entries())
+        .filter(([, bal]) => bal > 0n)
+        .map(([tokenId, balance]) => ({ tokenId, balance }));
+    } catch {
+      return [];
+    }
+  });
 }
 
-// ─── SKALE RPC-only helper ────────────────────────────────────────────────────
+// ─── RPC-only ERC-721 helper (SKALE, Arbitrum Nova) ──────────────────────────
 
 /**
- * SKALE has no Etherscan indexer. Instead we:
+ * Used for chains without Etherscan v2 support (SKALE, Arbitrum Nova).
  *   1. Query all Transfer(*, wallet, *) events on-chain.
  *   2. Verify current ownership via ownerOf() to exclude transferred tokens.
- *
- * This is safe because SKALE is a newer chain with a shorter history.
  */
-async function fetchSkaleERC721(
+async function fetchERC721ViaRpc(
   wallet: string,
   contractAddress: string,
   provider: ethers.JsonRpcProvider,
@@ -217,7 +238,7 @@ router.get("/", async (req: Request, res: Response) => {
                 chain.chainId,
                 apiKey,
               )
-            : await fetchSkaleERC721(wallet, contractAddress, provider);
+            : await fetchERC721ViaRpc(wallet, contractAddress, provider);
 
           if (tokenIds.length === 0) return;
 
@@ -288,8 +309,15 @@ router.get("/", async (req: Request, res: Response) => {
 // ─── Item serializer ──────────────────────────────────────────────────────────
 
 /**
- * Builds a normalized inventory item from on-chain data and fetched metadata.
- * Every field that the OpenAPI spec marks as required is always present.
+ * Normalizes raw NFT metadata into a consistent inventory item.
+ *
+ * Key normalizations applied:
+ * - attributes[].value is always coerced to string (NFT metadata often returns
+ *   numbers for HP, strength, etc.; leaving them numeric causes Zod to reject
+ *   the item when the frontend tries to create a listing from it).
+ * - image falls back to a placeholder if missing.
+ * - Handles both {trait_type, value} (OpenSea standard) and {key, value}
+ *   attribute shapes.
  */
 function buildItem(
   contractAddress: string,
@@ -299,6 +327,19 @@ function buildItem(
   quantity: number,
   metadataURI: string,
 ) {
+  // Normalize attributes — ensure every value is a string so downstream
+  // Zod validators (CreateListingBody) never reject the item.
+  const rawAttrs = meta.attributes as unknown[] | undefined;
+  const attributes = (rawAttrs ?? [])
+    .filter((a) => a && typeof a === "object")
+    .map((a) => {
+      const attr = a as Record<string, unknown>;
+      return {
+        trait_type: String(attr.trait_type ?? attr.key ?? ""),
+        value: String(attr.value ?? ""),
+      };
+    });
+
   return {
     contractAddress,
     tokenId,
@@ -308,8 +349,10 @@ function buildItem(
     metadataURI,
     name: (meta.name as string | undefined) ?? `Token #${tokenId}`,
     description: (meta.description as string | undefined) ?? "",
-    image: (meta.image as string | undefined) ?? "",
-    attributes: (meta.attributes as unknown[]) ?? [],
+    image:
+      (meta.image as string | undefined) ??
+      "https://placehold.co/400x400/1a1a1a/daa520?text=Relic",
+    attributes,
     quantity,
   };
 }

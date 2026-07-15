@@ -74,7 +74,13 @@ export const GetInventoryResponse = zod.array(GetInventoryResponseItem)
  * @summary Get all active listings
  */
 export const GetListingsQueryParams = zod.object({
-  "openForTrade": zod.coerce.boolean().optional(),
+  // zod.coerce.boolean() converts the string "false" → Boolean("false") → true,
+  // which causes Marketplace (?openForTrade=false) to receive trade listings.
+  // Use explicit string→boolean mapping instead.
+  "openForTrade": zod.preprocess(
+    (v) => v === 'true' ? true : v === 'false' ? false : v,
+    zod.boolean()
+  ).optional(),
   "category": zod.coerce.string().optional(),
   "sellerWallet": zod.coerce.string().optional()
 })

@@ -1,0 +1,295 @@
+FULL UNIFIED FIX PROMPT — OLDERFALL EXCHANGE (TRADING-POST-NEWEST-1ZIP)
+
+You are repairing and finalizing the Olderfall Exchange app in this Replit project:
+- Project: Trading-Post-Newest-1zip
+- Context: OTP already removed, single-step wallet login working, JWT issuing correctly, Polygon RPC fixed, boosters + some fallens showing, SKALE fallens + weapons + armor missing, marketplace listings registering but not visually appearing, trade vs market separation still incorrect.
+
+Your job is to:
+- Normalize metadata across ALL chains
+- Fix SKALE Fallen metadata
+- Fix category/subCategory schema
+- Fix Zod validators and Orval config
+- Fix inventory loader and category filters
+- Fix marketplace vs trading post separation
+- Fix listing serializer and visibility
+- Fix boolean coercion in query parsing
+- Preserve the existing working login + JWT flow
+
+DO NOT:
+- Reintroduce OTP, email, or Sequence
+- Change the login flow
+- Change JWT logic
+- Change the overall app architecture
+- Remove working RPCs or break boosters
+
+--------------------------------
+1. BOOLEAN COERCION + ORVAL CONFIG (MARKETPLACE QUERY BUG)
+--------------------------------
+Problem:
+- Orval config uses zod.coerce.boolean() for query params.
+- Boolean("false") === true in JavaScript.
+- GET /listings?openForTrade=false is parsed as openForTrade = true.
+- Marketplace fetches trade listings or wrong data, causing empty or malformed results.
+
+Required fix:
+- In the Orval generation config and any generated Zod schemas for query params:
+  - Remove zod.coerce.boolean() for boolean query fields.
+  - Use strict boolean parsing or explicit mapping:
+    - "true" → true
+    - "false" → false
+  - Ensure openForTrade and any similar flags are correctly interpreted as booleans, not coerced from strings.
+
+Goal:
+- Marketplace queries return the correct set of marketplace listings.
+- Trade-only listings are not returned when Marketplace asks for non-trade listings.
+
+--------------------------------
+2. CATEGORY / SUBCATEGORY SCHEMA UNIFICATION
+--------------------------------
+Current problem:
+- category currently stores sub-types (e.g., "moonbeam_fallen", "skale_fallen").
+- UI and mental model expect:
+  - category = top-level ("fallen", "weapon", "armor", "booster")
+  - subCategory = specific subtype (e.g., "moonbeam_fallen", "skale_fallen").
+
+Required fix:
+- Define the canonical schema:
+  - category: "fallen" | "weapon" | "armor" | "booster"
+  - subCategory: null or specific subtype string (e.g., "moonbeam_fallen", "skale_fallen", etc.).
+- Update:
+  - OpenAPI spec
+  - Orval generation (api-zod, api-client-react)
+  - chains.ts
+  - inventory.ts
+  - listings.ts
+  - DB schema (if needed) and any data migration logic
+  - frontend utils and filters (getCategoriesForSlug, etc.)
+
+Specific frontend fix:
+- getCategoriesForSlug('fallens') must return ["fallen"], not the list of sub-types.
+- Filters must operate on category first, subCategory second.
+
+Goal:
+- Inventory and marketplace agree on what "category" means.
+- Weapons, armor, boosters, and all fallens (including SKALE) can be filtered and displayed correctly.
+
+--------------------------------
+3. GLOBAL METADATA NORMALIZATION (ALL CHAINS)
+--------------------------------
+Problem:
+- Numeric values and inconsistent metadata fields cause Zod validators and frontend mapping to silently reject items.
+- This breaks inventory and marketplace visibility, especially for weapons, armor, and SKALE fallens.
+
+Required fix:
+- In the listing serializer and inventory builder, normalize ALL metadata fields for ALL chains (Moonbeam, Polygon, Nova, SKALE):
+
+For every item:
+- Convert ALL numeric fields to strings:
+  - hp
+  - strength
+  - spirit
+  - agility
+  - tokenId
+  - dateCreation
+- Ensure:
+  - metadata.category is defined and matches the canonical category ("fallen", "weapon", "armor", "booster").
+  - metadata.type is defined and consistent with category.
+  - metadata.edition is a string.
+  - metadata.image is never null (apply a fallback image if missing).
+  - metadata.attributes is an array of objects where:
+    - attributes[i].key is a string
+    - attributes[i].value is ALWAYS a string (no numbers).
+- Ensure no undefined fields in metadata.
+
+Goal:
+- No item is rejected by Zod or frontend mapping due to numeric or missing metadata fields.
+- All chains produce consistent metadata objects.
+
+--------------------------------
+4. SKALE FALLEN METADATA SPECIAL FIX
+--------------------------------
+Problem:
+- SKALE Fallen use a different metadata schema and are currently not showing.
+- They corrupt category filters and cause weapons/armor to disappear after listing creation.
+
+Required fix:
+- For SKALE Fallen (contract address like 0x866fd3556a2c714af32945a0c69a7c6f70fe25be and similar):
+  - Apply the global normalization rules above.
+  - Explicitly set:
+    - metadata.category = "fallen"
+    - metadata.type = "fallen"
+    - metadata.edition = "Skale Edition" (or appropriate string)
+  - Ensure attributes array is fully stringified and consistent.
+  - Ensure image fallback is applied if SKALE metadata lacks a proper image URL.
+
+Goal:
+- SKALE Fallen appear in inventory alongside Moonbeam and other fallens.
+- SKALE metadata no longer corrupts category filters or listing visibility.
+
+--------------------------------
+5. INVENTORY LOADER + CATEGORY FILTER DEFENSIVE FIX
+--------------------------------
+Problem:
+- After creating a listing (e.g., a booster), inventory reload hits malformed metadata and category filters collapse.
+- Result: weapons and armor arrays become empty; boosters and some fallens still show.
+
+Required fix:
+- In the inventory loader and any category reducer/filter logic:
+  - Add defensive checks:
+    - If metadata.category is missing → infer and assign correct category based on contract or chain.
+    - If metadata.type is missing → infer and assign correct type.
+    - If metadata.attributes is malformed → sanitize before filtering (skip or normalize).
+  - Ensure reducers never crash or return empty arrays due to a single malformed item.
+  - Ensure inventory merging logic includes:
+    - boosters
+    - weapons
+    - armor
+    - fallens (including SKALE)
+
+Goal:
+- Creating a listing does NOT cause weapons/armor to disappear.
+- Inventory remains stable and complete after any listing operation.
+
+--------------------------------
+6. MARKETPLACE VS TRADING POST SEPARATION
+--------------------------------
+Problem:
+- Trade listings (e.g., Burning Dawn) appear in Marketplace when they should only appear in Trading Post.
+- Some marketplace listings register but do not visually appear.
+
+Required fix:
+
+Backend:
+- Ensure each listing has:
+  - listingType: "market" or "trade"
+  - isTrade: boolean
+  - price: number or null
+  - tradeItems: array for trade listings
+
+Rules:
+- Marketplace listing:
+  - listingType = "market"
+  - isTrade = false
+  - price is REQUIRED (non-null)
+  - tradeItems = []
+- Trade listing:
+  - listingType = "trade"
+  - isTrade = true
+  - price = null
+  - tradeItems = [...]
+
+Frontend:
+- Marketplace view:
+  - Only show listings where listingType === "market" OR !isTrade.
+  - Do NOT show trade listings in Marketplace.
+  - Require price for marketplace cards; use fallback if needed but never show trade-only items.
+- Trading Post view:
+  - Only show listings where listingType === "trade" OR isTrade === true.
+  - Do NOT show marketplace listings in Trading Post.
+  - Remove any "Sell at Price" UI from trade listings—trades are trade-only, no price.
+
+Filter fixes:
+- Replace any broad filters like:
+  - listings.filter(l => l.active)
+- With explicit filters:
+  - Marketplace: listings.filter(l => l.listingType === "market")
+  - Trading Post: listings.filter(l => l.listingType === "trade")
+
+Goal:
+- Marketplace shows ONLY marketplace listings with prices.
+- Trading Post shows ONLY trade listings with trade icon and no price.
+- No cross-contamination between views.
+
+--------------------------------
+7. LISTING SERIALIZER + VISIBILITY FIX
+--------------------------------
+Problem:
+- Listings register in the database (count increases) but do not visually appear in Marketplace.
+- This is caused by malformed metadata or missing fields in the listing serializer.
+
+Required fix:
+- In the listing creation serializer:
+  - Normalize metadata exactly as in the inventory normalization step.
+  - Ensure:
+    - listing.category is defined and matches canonical category.
+    - listing.type is defined.
+    - listing.image is valid or uses a fallback.
+    - listing.attributes array is fully stringified.
+  - Ensure Zod schemas for listing objects match this normalized shape.
+- In the marketplace fetcher:
+  - Do not silently drop listings due to minor metadata issues; use fallbacks where possible.
+  - Only reject listings that truly violate schema (and log errors clearly).
+
+Goal:
+- Any listing that registers in the database appears visually in the correct view (Marketplace or Trading Post).
+- No more “ghost listings” that exist in counts but not in UI.
+
+--------------------------------
+8. ZOD VALIDATORS + MODAL COMPONENTS ALIGNMENT
+--------------------------------
+Problem:
+- Zod validators and modal components are enforcing outdated schemas, causing silent failures.
+
+Required fix:
+- Update Zod schemas for:
+  - inventory items
+  - marketplace listings
+  - trade listings
+  - metadata objects
+- Ensure they match the normalized schema:
+  - category: canonical top-level
+  - subCategory: subtype string or null
+  - metadata fields: all strings where required
+  - listingType: "market" | "trade"
+  - isTrade: boolean
+  - price: number or null
+- Update modal components (listing creation forms) to:
+  - Collect the correct fields.
+  - Enforce the correct rules:
+    - Marketplace: requires price, not trade items.
+    - Trading Post: requires trade items, no price.
+
+Goal:
+- No silent validation failures.
+- Modals and Zod schemas agree on the data shape.
+
+--------------------------------
+9. PRESERVE EXISTING WORKING AUTH + RPC
+--------------------------------
+Do NOT change:
+- POST /auth/login
+- JWT issuing logic
+- wallet-based inventory pulling
+- working Polygon RPC replacement
+- any already-fixed RPC endpoints
+
+Goal:
+- Login remains single-step: paste wallet → Login → JWT issued → inventory loads.
+- No regression in auth or RPC behavior.
+
+--------------------------------
+OUTPUT REQUIREMENTS
+--------------------------------
+When you complete these fixes, provide:
+
+1. Updated code for:
+   - Orval config / Zod boolean parsing
+   - Metadata normalization functions (including SKALE-specific logic)
+   - Inventory loader and category filters
+   - Listing serializer
+   - Marketplace and Trading Post filters
+   - Zod schemas for listings and items
+
+2. A final checklist confirming:
+   - Fallens show (including SKALE)
+   - Boosters show
+   - Weapons show
+   - Armor show
+   - Marketplace listings register AND visually appear
+   - Trade listings appear ONLY in Trading Post
+   - Marketplace shows ONLY marketplace listings with prices
+   - Inventory remains stable after listing creation
+   - No Zod validation errors
+   - No silent drops of items or listings
+
+END OF PROMPT.

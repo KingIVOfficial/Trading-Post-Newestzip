@@ -9,7 +9,6 @@ import { categoryLabel } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
@@ -17,40 +16,45 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter
 } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Coins, GitCompareArrows } from 'lucide-react';
 
-const formSchema = z.object({
-  price: z.string().optional(),
+// ─── Schemas ──────────────────────────────────────────────────────────────────
+// Two separate schemas — one per mode — so each validates only its own fields.
+
+const marketSchema = z.object({
+  sellNowPrice: z.string().min(1, "A buy-now price is required"),
   currency: z.string().optional(),
-  sellNowPrice: z.string().optional(),
-  openForTrade: z.boolean().default(false),
+});
+
+const tradeSchema = z.object({
   seeking: z.string().optional(),
   tradeNotes: z.string().optional(),
-}).refine(data => {
-  if (!data.openForTrade && !data.sellNowPrice && !data.price) {
-    return false;
-  }
-  return true;
-}, {
-  message: "Must set a price or open for trade",
-  path: ["openForTrade"]
 });
+
+type MarketValues = z.infer<typeof marketSchema>;
+type TradeValues = z.infer<typeof tradeSchema>;
+
+// ─── Component ────────────────────────────────────────────────────────────────
 
 interface CreateListingModalProps {
   item: InventoryItem;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** true = Trading Post (trade-only), false = Marketplace (sale-only) */
   defaultTradeMode?: boolean;
 }
 
-export function CreateListingModal({ item, open: controlledOpen, onOpenChange: controlledOnOpenChange, defaultTradeMode = false }: CreateListingModalProps) {
+export function CreateListingModal({
+  item,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  defaultTradeMode = false,
+}: CreateListingModalProps) {
   const [internalOpen, setInternalOpen] = useState(false);
-  
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
   const setOpen = isControlled && controlledOnOpenChange ? controlledOnOpenChange : setInternalOpen;
@@ -61,214 +65,241 @@ export function CreateListingModal({ item, open: controlledOpen, onOpenChange: c
   const queryClient = useQueryClient();
   const createListing = useCreateListing();
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      price: '',
-      currency: 'ETH',
-      sellNowPrice: '',
-      openForTrade: defaultTradeMode,
-      seeking: '',
-      tradeNotes: '',
-    },
+  // Two separate forms, one per mode — avoids cross-contamination of state.
+  const marketForm = useForm<MarketValues>({
+    resolver: zodResolver(marketSchema),
+    defaultValues: { sellNowPrice: '', currency: 'ETH' },
+  });
+
+  const tradeForm = useForm<TradeValues>({
+    resolver: zodResolver(tradeSchema),
+    defaultValues: { seeking: '', tradeNotes: '' },
   });
 
   useEffect(() => {
     if (open) {
-      form.reset({
-        price: '',
-        currency: 'ETH',
-        sellNowPrice: '',
-        openForTrade: defaultTradeMode,
-        seeking: '',
-        tradeNotes: '',
-      });
+      marketForm.reset({ sellNowPrice: '', currency: 'ETH' });
+      tradeForm.reset({ seeking: '', tradeNotes: '' });
     }
-  }, [open, defaultTradeMode, form]);
+  }, [open]);
 
-  const watchTrade = form.watch('openForTrade');
-  const watchSellNowPrice = form.watch('sellNowPrice');
-
-  const getFeePreview = () => {
-    if (watchTrade && !watchSellNowPrice) return "Flat $0.02 trading post fee";
-    if (!watchTrade && watchSellNowPrice) return "2% marketplace fee on successful sale";
-    if (watchTrade && watchSellNowPrice) return "2% marketplace fee on sale, or $0.02 on trade";
-    return "";
-  };
-
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+  const handleMarketSubmit = (values: MarketValues) => {
     if (!walletAddress) return;
-
-    createListing.mutate({
-      data: {
-        sellerWallet: walletAddress,
-        contractAddress: item.contractAddress,
-        tokenId: item.tokenId,
-        category: item.category,
-        name: item.name,
-        description: item.description,
-        image: item.image,
-        attributes: item.attributes,
-        quantity: 1,
-        price: values.price || undefined,
-        currency: values.currency || undefined,
-        sellNowPrice: values.sellNowPrice || undefined,
-        openForTrade: values.openForTrade,
-        seeking: values.seeking || undefined,
-        tradeNotes: values.tradeNotes || undefined,
-      }
-    }, {
-      onSuccess: () => {
-        toast({
-          title: "Listing created",
-          description: "Your item is now available in the marketplace.",
-        });
-        setOpen(false);
-        form.reset();
-        
-        setLocation(values.openForTrade ? '/trading-post' : '/marketplace');
+    createListing.mutate(
+      {
+        data: {
+          sellerWallet: walletAddress,
+          contractAddress: item.contractAddress,
+          tokenId: item.tokenId,
+          category: item.category,
+          name: item.name,
+          description: item.description,
+          image: item.image,
+          attributes: item.attributes,
+          quantity: 1,
+          sellNowPrice: values.sellNowPrice,
+          currency: values.currency || 'ETH',
+          openForTrade: false,
+        },
       },
-      onError: (err) => {
-        toast({
-          variant: "destructive",
-          title: "Failed to create listing",
-          description: err instanceof Error ? err.message : "Unknown error occurred"
-        });
-      }
-    });
+      {
+        onSuccess: () => {
+          toast({ title: 'Listed for sale', description: 'Your item is now in the Marketplace.' });
+          setOpen(false);
+          marketForm.reset();
+          queryClient.invalidateQueries();
+          setLocation('/marketplace');
+        },
+        onError: (err) => {
+          toast({
+            variant: 'destructive',
+            title: 'Failed to create listing',
+            description: err instanceof Error ? err.message : 'Unknown error',
+          });
+        },
+      },
+    );
   };
+
+  const handleTradeSubmit = (values: TradeValues) => {
+    if (!walletAddress) return;
+    createListing.mutate(
+      {
+        data: {
+          sellerWallet: walletAddress,
+          contractAddress: item.contractAddress,
+          tokenId: item.tokenId,
+          category: item.category,
+          name: item.name,
+          description: item.description,
+          image: item.image,
+          attributes: item.attributes,
+          quantity: 1,
+          openForTrade: true,
+          seeking: values.seeking || undefined,
+          tradeNotes: values.tradeNotes || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: 'Listed for trade', description: 'Your item is now in the Trading Post.' });
+          setOpen(false);
+          tradeForm.reset();
+          queryClient.invalidateQueries();
+          setLocation('/trading-post');
+        },
+        onError: (err) => {
+          toast({
+            variant: 'destructive',
+            title: 'Failed to create listing',
+            description: err instanceof Error ? err.message : 'Unknown error',
+          });
+        },
+      },
+    );
+  };
+
+  const isPending = createListing.isPending;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {!isControlled && (
-        <DialogTrigger asChild>
-          <Button variant="outline" className="w-full">Create Listing</Button>
-        </DialogTrigger>
-      )}
       <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>List Item</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            {defaultTradeMode
+              ? <><GitCompareArrows className="w-5 h-5 text-primary" /> Offer for Trade</>
+              : <><Coins className="w-5 h-5 text-primary" /> List for Sale</>
+            }
+          </DialogTitle>
           <DialogDescription>
-            Offer {item.name} on the marketplace or trading post.
+            {defaultTradeMode
+              ? `Propose a trade for ${item.name} in the Trading Post.`
+              : `Set a price for ${item.name} in the Marketplace.`
+            }
           </DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div className="flex gap-4 p-4 bg-muted/30 rounded-sm border border-border">
-              <img src={item.image} alt="" className="w-16 h-16 object-cover rounded-sm border border-border" />
-              <div>
-                <h4 className="font-serif font-bold text-primary">{item.name}</h4>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider">{categoryLabel(item.category)}</p>
-              </div>
-            </div>
+        {/* Item preview */}
+        <div className="flex gap-4 p-4 bg-muted/30 rounded-sm border border-border">
+          <img
+            src={item.image}
+            alt=""
+            className="w-16 h-16 object-cover rounded-sm border border-border"
+            onError={(e) => { (e.target as HTMLImageElement).src = 'https://placehold.co/64x64/1a1a1a/daa520?text=?'; }}
+          />
+          <div>
+            <h4 className="font-serif font-bold text-primary">{item.name}</h4>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">{categoryLabel(item.category)}</p>
+          </div>
+        </div>
 
-            <div className="space-y-4">
-              <h4 className="text-sm font-medium uppercase tracking-wider text-muted-foreground border-b border-border pb-2">Direct Sale</h4>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="sellNowPrice"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Buy Now Price</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. 0.5" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="currency"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Currency</FormLabel>
-                      <FormControl>
-                        <Input placeholder="ETH" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-4 pt-4">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <h4 className="text-sm font-medium uppercase tracking-wider text-muted-foreground">Open to Trade</h4>
-                <FormField
-                  control={form.control}
-                  name="openForTrade"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center space-x-2 space-y-0">
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              {watchTrade && (
-                <div className="space-y-4 animate-in slide-in-from-top-2 fade-in duration-300">
+        {/* ── MARKETPLACE mode ─────────────────────────────────────────────── */}
+        {!defaultTradeMode && (
+          <Form {...marketForm}>
+            <form onSubmit={marketForm.handleSubmit(handleMarketSubmit)} className="space-y-6">
+              <div className="space-y-4">
+                <h4 className="text-sm font-medium uppercase tracking-wider text-muted-foreground border-b border-border pb-2">
+                  Direct Sale
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
                   <FormField
-                    control={form.control}
-                    name="seeking"
+                    control={marketForm.control}
+                    name="sellNowPrice"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Seeking</FormLabel>
+                        <FormLabel>Buy Now Price</FormLabel>
                         <FormControl>
-                          <Input placeholder="What are you looking for in return?" {...field} />
+                          <Input placeholder="e.g. 0.5" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                   <FormField
-                    control={form.control}
-                    name="tradeNotes"
+                    control={marketForm.control}
+                    name="currency"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Trade Notes</FormLabel>
+                        <FormLabel>Currency</FormLabel>
                         <FormControl>
-                          <Textarea placeholder="Any specific requirements or flexibility..." {...field} />
+                          <Input placeholder="ETH" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
-              )}
-            </div>
-
-            {getFeePreview() && (
-              <div className="bg-primary/5 border border-primary/20 rounded-sm p-3 mt-4 text-xs text-muted-foreground text-center font-mono">
-                {getFeePreview()}
               </div>
-            )}
 
-            <DialogFooter>
-              <Button 
-                type="button" 
-                variant="ghost" 
-                onClick={() => setOpen(false)}
-                disabled={createListing.isPending}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={createListing.isPending}>
-                {createListing.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Sign & List
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+              <div className="bg-primary/5 border border-primary/20 rounded-sm p-3 text-xs text-muted-foreground text-center font-mono">
+                2% marketplace fee on successful sale
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={isPending}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isPending}>
+                  {isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  <Coins className="w-4 h-4 mr-2" /> List for Sale
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        )}
+
+        {/* ── TRADING POST mode ────────────────────────────────────────────── */}
+        {defaultTradeMode && (
+          <Form {...tradeForm}>
+            <form onSubmit={tradeForm.handleSubmit(handleTradeSubmit)} className="space-y-6">
+              <div className="space-y-4">
+                <h4 className="text-sm font-medium uppercase tracking-wider text-muted-foreground border-b border-border pb-2">
+                  Trade Details
+                </h4>
+                <FormField
+                  control={tradeForm.control}
+                  name="seeking"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Seeking</FormLabel>
+                      <FormControl>
+                        <Input placeholder="What are you looking for in return?" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={tradeForm.control}
+                  name="tradeNotes"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Trade Notes</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="Any specific requirements or flexibility..." {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="bg-primary/5 border border-primary/20 rounded-sm p-3 text-xs text-muted-foreground text-center font-mono">
+                Flat $0.02 trading post fee on accepted trade
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={isPending}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isPending}>
+                  {isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  <GitCompareArrows className="w-4 h-4 mr-2" /> Offer for Trade
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        )}
       </DialogContent>
     </Dialog>
   );

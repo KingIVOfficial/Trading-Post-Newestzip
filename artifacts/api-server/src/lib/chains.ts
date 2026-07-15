@@ -15,7 +15,10 @@ export const CHAINS: Record<ChainId, ChainConfig> = {
   polygon: {
     id: "polygon",
     chainId: 137,
-    rpcUrl: "https://polygon-rpc.com",
+    // polygon-rpc.com now returns 401 (tenant disabled) — switched to a
+    // working public RPC. Etherscan indexer calls are unaffected either way;
+    // this URL is only used for on-chain tokenURI()/uri() metadata lookups.
+    rpcUrl: "https://polygon-bor-rpc.publicnode.com",
     useIndexer: true,
   },
   moonbeam: {
@@ -28,7 +31,10 @@ export const CHAINS: Record<ChainId, ChainConfig> = {
     id: "arbitrum_nova",
     chainId: 42170,
     rpcUrl: "https://nova.arbitrum.io/rpc",
-    useIndexer: true,
+    // Etherscan's unified v2 API does not support Arbitrum Nova (chainid
+    // 42170 is rejected as "unsupported"), so this chain must fall back to
+    // direct RPC event scanning, same as SKALE.
+    useIndexer: false,
   },
   skale: {
     id: "skale",
