@@ -1,2 +1,4 @@
 - [Olderfall project architecture](olderfall-arch.md) — monorepo: olderfall frontend at `/`, api-server at `/api`, exchange scaffold at `/exchange/`
 - [Artifact routing conflict fix](artifact-routing.md) — verifyAndReplaceArtifactToml must be called directly in CodeExecution (not inside "use impure"), write temp file with WriteFile tool first
+- [Inventory and listings fixes](inventory-and-listings-fixes.md) — root causes for all categories missing, cross-contamination, and attribute errors
+- [SKALE RPC node rename](skale-rpc.md) — node renamed green-giddy-ghost → green-giddy-denebola; contract 0x866fd3...fe has 4232 tokens minted

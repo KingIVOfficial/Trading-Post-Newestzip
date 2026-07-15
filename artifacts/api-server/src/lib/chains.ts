@@ -39,8 +39,10 @@ export const CHAINS: Record<ChainId, ChainConfig> = {
   skale: {
     id: "skale",
     chainId: 1482601649,
-    rpcUrl: "https://mainnet.skalenodes.com/v1/green-giddy-ghost",
-    useIndexer: false, // RPC-only — no Etherscan for SKALE
+    // The SKALE Nebula Gaming Hub node was renamed from green-giddy-ghost to
+    // green-giddy-denebola — confirmed working 2026-07-15.
+    rpcUrl: "https://mainnet.skalenodes.com/v1/green-giddy-denebola",
+    useIndexer: false, // RPC-only — no Etherscan support for SKALE
   },
 };
 

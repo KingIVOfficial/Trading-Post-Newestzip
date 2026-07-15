@@ -1,0 +1,122 @@
+SKALE FALLEN ROUTE PROMPT — WITH CONTRACT ADDRESS
+
+You are adding a dedicated SKALE Fallen inventory route to this project, without changing any existing working logic.
+
+GOAL:
+- Make SKALE Fallen appear in inventory.
+- Keep all current behavior (inventory, marketplace, trading post, listings, fees) exactly as-is.
+- Only ADD a new route and a small frontend merge.
+
+====================================================
+1. BACKEND — ADD /inventory/skale-fallens/:wallet
+====================================================
+
+Create a new backend route:
+
+  GET /inventory/skale-fallens/:wallet
+
+This route MUST:
+- Query ONLY the SKALE Fallen contract:
+    CONTRACT ADDRESS:
+    0x866fd3556a2c714af32945a0c69a7c6f70fe25be
+
+- Fetch ONLY SKALE Fallen items for the given wallet.
+- Normalize ALL metadata fields before returning.
+
+Normalization rules for each SKALE Fallen item:
+
+- Convert numeric fields to strings:
+  hp → string
+  strength → string
+  spirit → string
+  agility → string
+  tokenId → string
+  dateCreation → string
+
+- Set canonical category/type:
+  metadata.category = "fallen"
+  metadata.type = "fallen"
+  metadata.subCategory = "skale_fallen"
+
+- Edition:
+  metadata.edition = "Skale Edition"
+
+- Attributes:
+  metadata.attributes[i].key = string
+  metadata.attributes[i].value = string (String(value) if numeric)
+
+- Image:
+  metadata.image must be a valid URL or fallback image.
+
+Return shape:
+
+  {
+    items: SkaleFallenItem[]
+  }
+
+IMPORTANT:
+- Do NOT modify existing inventory routes.
+- Do NOT modify marketplace or trading post routes.
+- Do NOT modify listing creation or transaction logic.
+- This route is ADDITIVE only.
+
+====================================================
+2. FRONTEND — MERGE SKALE FALLENS INTO INVENTORY
+====================================================
+
+In the inventory loader:
+
+- Keep all existing logic for Moonbeam, Polygon, Nova, Boosters, Weapons, Armor.
+
+- AFTER those calls succeed, add:
+
+  GET /inventory/skale-fallens/:wallet
+
+- Merge results:
+
+  inventory.fallens = [
+    ...existingFallens,
+    ...skaleFallensFromNewRoute
+  ];
+
+Category filters must treat SKALE Fallen as:
+
+  category = "fallen"
+  subCategory = "skale_fallen"
+
+====================================================
+3. SAFETY GUARANTEES
+====================================================
+
+You MUST NOT:
+- Remove or replace the existing unified inventory route.
+- Change any working RPC logic.
+- Change any fee routing or transaction logic.
+- Change marketplace/trading post separation.
+- Change boolean coercion fixes.
+- Change attribute normalization for other chains.
+
+You MUST ONLY:
+- Add the new SKALE Fallen route.
+- Normalize SKALE metadata.
+- Merge SKALE Fallen into the existing fallen inventory.
+
+====================================================
+4. FINAL CHECK
+====================================================
+
+After implementing:
+
+- Inventory shows:
+  Moonbeam Fallen
+  SKALE Fallen
+  Weapons
+  Armor
+  Boosters
+
+- Marketplace and Trading Post continue to work exactly as before.
+- Listing creation and trade creation remain correct.
+- No new Zod errors.
+- No category filter corruption.
+
+END OF PROMPT.

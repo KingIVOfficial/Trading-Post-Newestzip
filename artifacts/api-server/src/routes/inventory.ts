@@ -205,6 +205,83 @@ async function fetchMeta(uri: string): Promise<Record<string, unknown>> {
   }
 }
 
+// ─── SKALE Fallens dedicated route ───────────────────────────────────────────
+// GET /inventory/skale-fallens/:wallet
+//
+// Additive route — only queries the SKALE Fallen contract.
+// Normalises metadata to the canonical fallen shape so the frontend can merge
+// results with the main inventory without Zod errors on listing creation.
+
+const SKALE_FALLEN_CONTRACT = "0x866fd3556a2c714af32945a0c69a7c6f70fe25be";
+
+router.get("/skale-fallens/:wallet", async (req: Request, res: Response) => {
+  const { wallet } = req.params;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) {
+    res.status(400).json({ error: "Invalid wallet address" });
+    return;
+  }
+
+  try {
+    const provider = getProvider("skale");
+    const tokenIds = await fetchERC721ViaRpc(wallet, SKALE_FALLEN_CONTRACT, provider);
+
+    const contract = new ethers.Contract(SKALE_FALLEN_CONTRACT, ERC721_ABI, provider);
+    const items: unknown[] = [];
+
+    await Promise.allSettled(
+      tokenIds.map(async (tokenId) => {
+        try {
+          const rawUri: string = await contract.tokenURI(BigInt(tokenId));
+
+          let meta: Record<string, unknown> = {};
+          if (rawUri.startsWith("data:application/json;base64,")) {
+            const json = Buffer.from(rawUri.split(",")[1], "base64").toString("utf8");
+            meta = JSON.parse(json) as Record<string, unknown>;
+          } else {
+            meta = await fetchMeta(rawUri);
+          }
+
+          // Normalise attributes — coerce all values to strings.
+          const rawAttrs = meta.attributes as unknown[] | undefined;
+          const attributes = (rawAttrs ?? [])
+            .filter((a) => a && typeof a === "object")
+            .map((a) => {
+              const attr = a as Record<string, unknown>;
+              return {
+                trait_type: String(attr.trait_type ?? attr.key ?? ""),
+                value: String(attr.value ?? ""),
+              };
+            });
+
+          items.push({
+            contractAddress: SKALE_FALLEN_CONTRACT,
+            tokenId: String(tokenId),
+            category: "skale_fallen",
+            chain: "skale",
+            tokenStandard: "ERC721",
+            metadataURI: rawUri,
+            edition: "Skale Edition",
+            name: (meta.name as string | undefined) ?? `Fallen #${tokenId}`,
+            description: (meta.description as string | undefined) ?? "",
+            image:
+              (meta.image as string | undefined) ??
+              "https://placehold.co/400x400/1a1a1a/daa520?text=SKALE+Fallen",
+            attributes,
+            quantity: 1,
+          });
+        } catch {
+          // Metadata unavailable — skip rather than surface a broken entry.
+        }
+      }),
+    );
+
+    res.json({ items });
+  } catch {
+    // Provider or event-scan failure — return empty rather than 500.
+    res.json({ items: [] });
+  }
+});
+
 // ─── Route ────────────────────────────────────────────────────────────────────
 
 router.get("/", async (req: Request, res: Response) => {

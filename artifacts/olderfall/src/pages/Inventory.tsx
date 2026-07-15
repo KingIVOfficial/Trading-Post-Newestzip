@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useLocation, useParams } from 'wouter';
 import { useWallet } from '@/contexts/WalletContext';
-import { useGetInventory, getGetInventoryQueryKey } from '@workspace/api-client-react';
+import { useGetInventory, getGetInventoryQueryKey, InventoryItem } from '@workspace/api-client-react';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -10,6 +11,9 @@ import { categoryLabel, chainLabel, CHAIN_COLORS, getCategoriesForSlug } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+
+// Base URL for manual fetches — mirrors the setBaseUrl() call in main.tsx.
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
 export default function Inventory() {
   const { walletAddress } = useWallet();
@@ -22,15 +26,41 @@ export default function Inventory() {
     }
   }, [walletAddress, setLocation]);
 
-  const { data: inventory, isLoading } = useGetInventory(
+  // Main inventory (all chains except SKALE, which may or may not come through
+  // here depending on whether the shared provider has connected yet).
+  const { data: mainInventory, isLoading: mainLoading } = useGetInventory(
     { wallet: walletAddress || '' },
     { query: { enabled: !!walletAddress, queryKey: getGetInventoryQueryKey({ wallet: walletAddress || '' }) } }
   );
 
+  // Dedicated SKALE Fallen route — always fetched separately for resilience.
+  // Results are merged with deduplication so items never appear twice even if
+  // the main route already returned them (after the RPC URL fix).
+  const { data: skaleFallensData, isLoading: skaleLoading } = useQuery({
+    queryKey: ['skale-fallens', walletAddress],
+    enabled: !!walletAddress,
+    queryFn: async () => {
+      const resp = await fetch(`${API_BASE}/api/inventory/skale-fallens/${walletAddress}`);
+      if (!resp.ok) return { items: [] as InventoryItem[] };
+      return resp.json() as Promise<{ items: InventoryItem[] }>;
+    },
+  });
+
+  // Merge SKALE fallens into the main list, deduplicating by contractAddress+tokenId.
+  const inventory = useMemo<InventoryItem[]>(() => {
+    const base: InventoryItem[] = mainInventory ?? [];
+    const extra: InventoryItem[] = skaleFallensData?.items ?? [];
+    const seen = new Set(base.map(i => `${i.contractAddress}-${i.tokenId}`));
+    const deduped = extra.filter(i => !seen.has(`${i.contractAddress}-${i.tokenId}`));
+    return [...base, ...deduped];
+  }, [mainInventory, skaleFallensData]);
+
+  const isLoading = mainLoading || skaleLoading;
+
   if (!walletAddress) return null;
 
-  let filteredInventory = inventory;
-  if (inventory && slug) {
+  let filteredInventory: InventoryItem[] = inventory;
+  if (slug) {
     const validCategories = getCategoriesForSlug(slug);
     if (validCategories.length > 0) {
       filteredInventory = inventory.filter(item => validCategories.includes(item.category));
@@ -56,7 +86,7 @@ export default function Inventory() {
             </Card>
           ))}
         </div>
-      ) : filteredInventory?.length === 0 ? (
+      ) : filteredInventory.length === 0 ? (
         <Card className="border-dashed bg-transparent">
           <CardContent className="flex flex-col items-center justify-center h-64 text-center">
             <div className="w-16 h-16 mb-4 rounded-full bg-muted flex items-center justify-center">
@@ -68,7 +98,7 @@ export default function Inventory() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6">
-          {filteredInventory?.map((item) => (
+          {filteredInventory.map((item) => (
             <Card key={`${item.contractAddress}-${item.tokenId}`} className="flex flex-col overflow-hidden group hover:border-primary/50 transition-colors bg-card">
               <div className="relative aspect-square overflow-hidden bg-muted">
                 <img 
