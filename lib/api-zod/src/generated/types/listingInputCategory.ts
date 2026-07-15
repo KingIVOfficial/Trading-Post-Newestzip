@@ -17,5 +17,5 @@ export const ListingInputCategory = {
   n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
   nova_fallen: 'nova_fallen',
-  skale_fallen: 'skale_fallen',
+  olderfall_fallen: 'olderfall_fallen',
 } as const;

@@ -256,7 +256,9 @@ router.get("/skale-fallens/:wallet", async (req: Request, res: Response) => {
           items.push({
             contractAddress: SKALE_FALLEN_CONTRACT,
             tokenId: String(tokenId),
-            category: "skale_fallen",
+            category: "olderfall_fallen",
+            subCategory: "olderfall_fallen",
+            collection: "Olderfall Fallens",
             chain: "skale",
             tokenStandard: "ERC721",
             metadataURI: rawUri,

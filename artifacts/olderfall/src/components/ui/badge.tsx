@@ -24,7 +24,7 @@ const badgeVariants = cva(
         // ── Arbitrum Nova ────────────────────────────────────────────────
         nova_fallen: "border-orange-500/50 bg-orange-500/10 text-orange-300",
         // ── SKALE ────────────────────────────────────────────────────────
-        skale_fallen:"border-teal-500/50  bg-teal-500/10  text-teal-300",
+        olderfall_fallen:"border-teal-500/50  bg-teal-500/10  text-teal-300",
         // ── Polygon gear ─────────────────────────────────────────────────
         armor:       "border-blue-500/50  bg-blue-500/10  text-blue-300",
         weapon:      "border-red-500/50   bg-red-500/10   text-red-300",

@@ -57,7 +57,7 @@ export type ItemCategory =
   | "n3mus_fallen"
   | "booster"
   | "nova_fallen"
-  | "skale_fallen";
+  | "olderfall_fallen";
 
 export type TokenStandard = "ERC721" | "ERC1155";
 
@@ -118,8 +118,9 @@ export const CONTRACT_REGISTRY: Record<string, ContractConfig> = {
   },
 
   // ── SKALE Nebula Gaming ────────────────────────────────────────────────────
+  // Collection name on-chain: "Olderfall Fallens" — category reflects that.
   "0x866fd3556a2c714af32945a0c69a7c6f70fe25be": {
-    category: "skale_fallen",
+    category: "olderfall_fallen",
     standard: "ERC721",
     chain: "skale",
   },
