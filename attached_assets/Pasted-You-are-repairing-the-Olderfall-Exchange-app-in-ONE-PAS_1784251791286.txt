@@ -1,0 +1,165 @@
+You are repairing the Olderfall Exchange app in ONE PASS.
+
+Backend lives in:
+- api-server/src/lib/chains.ts
+- api-server/src/routes/inventory.ts
+- api-server/src/routes/listings.ts
+- api-server/src/routes/offers.ts
+- api-server/src/routes/stats.ts
+- api-server/src/app.ts
+- api-server/src/index.ts
+
+Frontend lives in:
+- src/ (Inventory, Marketplace, TradingPost, api-zod, utils, badge, filters, modals)
+
+Your job is to restore the fully working state we previously had AND fix the off‑screen listing modal.
+
+====================================================
+1. FIX CATEGORY + SUBCATEGORY SYSTEM (CRITICAL)
+====================================================
+
+Top-level categories:
+  "weapon" | "armor" | "booster" | "fallen"
+
+Fallen subCategories:
+  "moonbeam_fallen"
+  "elf_fallen"
+  "vamp_fallen"
+  "n3mus_fallen"
+  "nova_fallen"
+  "olderfall_fallen"   ← SKALE Fallen
+
+Remove ALL references to "skale_fallen" in source.
+
+In CONTRACT_REGISTRY (chains.ts):
+- SKALE Fallen contract:
+    category: "fallen"
+    subCategory: "olderfall_fallen"
+    collection: "Olderfall Fallens"
+
+====================================================
+2. BACKEND — INVENTORY NORMALIZATION
+====================================================
+
+In inventory.ts:
+
+1. buildItem() MUST return:
+   item.category = top-level category
+   item.subCategory = fallen subtype or null
+
+2. Normalize ALL metadata fields:
+   hp, strength, spirit, agility, tokenId, dateCreation → String(...)
+   attributes[i].value → String(...)
+   attributes[i].trait_type → String(...)
+
+3. SKALE Fallen normalization:
+   metadata.category = "fallen"
+   metadata.type = "fallen"
+   metadata.subCategory = "olderfall_fallen"
+   metadata.edition = "Skale Edition"
+   metadata.collection = "Olderfall Fallens"
+
+4. Ensure inventory NEVER collapses due to malformed metadata.
+
+====================================================
+3. BACKEND — MARKETPLACE VS TRADING POST
+====================================================
+
+In listings.ts:
+
+Marketplace listing:
+  listingType = "market"
+  isTrade = false
+  price required
+
+Trade listing:
+  listingType = "trade"
+  isTrade = true
+  price = null
+  tradeItems required
+
+Serializer MUST include:
+  category
+  subCategory
+  image
+  attributes (stringified)
+
+====================================================
+4. FRONTEND — ZOD + TYPES + FILTERS
+====================================================
+
+In src/api-zod/generated/api.ts and types:
+- category enum: weapon | armor | booster | fallen
+- subCategory enum includes "olderfall_fallen"
+- Remove "skale_fallen" everywhere.
+
+In src/utils.ts:
+- Update label map:
+    olderfall_fallen → "Olderfall Fallen"
+- Update getCategoriesForSlug("fallens") to include olderfall_fallen.
+
+In src/components/badge.tsx:
+- Add badge variant for "olderfall_fallen" (teal).
+
+In Inventory UI:
+- Filter by item.category (top-level)
+- Fallen tab may filter by item.subCategory including olderfall_fallen.
+
+In Marketplace + TradingPost:
+Marketplace:
+  listings.filter(l => l.listingType === "market")
+Trading Post:
+  listings.filter(l => l.listingType === "trade")
+
+====================================================
+5. FRONTEND — FIX LISTING MODAL OFF‑SCREEN (UI FIX)
+====================================================
+
+In src/components/modals/CreateListingModal.tsx (or equivalent):
+
+Fix the modal so ALL fields are visible:
+
+Modal container:
+  style={{
+    maxHeight: "90vh",
+    overflowY: "auto",
+    paddingBottom: "2rem"
+  }}
+
+Modal wrapper:
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+Modal content:
+  height: auto;
+  maxHeight: "90vh";
+  overflowY: "auto";
+  position: relative;
+  margin: auto;
+
+Remove ANY fixed pixel heights.
+
+Goal:
+- Clicking "+" shows inventory
+- Clicking an item opens a modal where ALL fields (price, description, trade fields) are visible and scrollable.
+
+====================================================
+6. FINAL CHECKS
+====================================================
+
+After applying all changes:
+
+Restart API server + frontend.
+
+Verify:
+- Inventory shows weapons, armor, boosters, Moonbeam Fallen, Olderfall Fallen (SKALE)
+- Marketplace listings appear only in Marketplace
+- Trade listings appear only in Trading Post
+- Listing creation works via "+"
+- Modal fields are fully visible
+- No Zod errors
+- No "skale_fallen" anywhere
+- SKALE Fallen appear under Fallens with teal badge
+
+END OF PROMPT.

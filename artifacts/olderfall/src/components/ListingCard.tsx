@@ -30,8 +30,8 @@ export function ListingCard({ listing, variant = 'market' }: ListingCardProps) {
 
           {/* Top-right: category + trade badges */}
           <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
-            <Badge variant={listing.category as any} className="shadow-lg backdrop-blur-md bg-background/80">
-              {categoryLabel(listing.category)}
+            <Badge variant={((listing as any).subCategory || listing.category) as any} className="shadow-lg backdrop-blur-md bg-background/80">
+              {categoryLabel((listing as any).subCategory || listing.category)}
             </Badge>
             {listing.openForTrade && !isTrade && (
               <Badge

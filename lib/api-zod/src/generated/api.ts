@@ -121,6 +121,7 @@ export const CreateListingBody = zod.object({
   "contractAddress": zod.string(),
   "tokenId": zod.string(),
   "category": zod.enum(['elf_fallen', 'vamp_fallen', 'armor', 'weapon', 'moonbeam_fallen', 'n3mus_fallen', 'booster', 'nova_fallen', 'olderfall_fallen']),
+  "subCategory": zod.string().optional(),
   "name": zod.string(),
   "description": zod.string().optional(),
   "image": zod.string(),

@@ -215,7 +215,7 @@ async function fetchMeta(uri: string): Promise<Record<string, unknown>> {
 const SKALE_FALLEN_CONTRACT = "0x866fd3556a2c714af32945a0c69a7c6f70fe25be";
 
 router.get("/skale-fallens/:wallet", async (req: Request, res: Response) => {
-  const { wallet } = req.params;
+  const wallet = req.params["wallet"] as string;
   if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) {
     res.status(400).json({ error: "Invalid wallet address" });
     return;
@@ -401,7 +401,7 @@ router.get("/", async (req: Request, res: Response) => {
 function buildItem(
   contractAddress: string,
   tokenId: string,
-  config: { category: string; chain: string; standard: string },
+  config: { category: string; subCategory?: string; chain: string; standard: string },
   meta: Record<string, unknown>,
   quantity: number,
   metadataURI: string,
@@ -423,6 +423,8 @@ function buildItem(
     contractAddress,
     tokenId,
     category: config.category,
+    // subCategory is present for fallen items; null for non-fallen (weapon/armor/booster).
+    subCategory: config.subCategory ?? null,
     chain: config.chain,
     tokenStandard: config.standard,
     metadataURI,

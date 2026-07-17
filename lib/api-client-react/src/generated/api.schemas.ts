@@ -46,7 +46,7 @@ export const InventoryItemCategory = {
   n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
   nova_fallen: 'nova_fallen',
-  skale_fallen: 'skale_fallen',
+  olderfall_fallen: 'olderfall_fallen',
 } as const;
 
 export type InventoryItemChain = typeof InventoryItemChain[keyof typeof InventoryItemChain];
@@ -71,6 +71,8 @@ export interface InventoryItem {
   contractAddress: string;
   tokenId: string;
   category: InventoryItemCategory;
+  /** For fallen items: the specific fallen subtype (e.g. "elf_fallen", "olderfall_fallen"). null/absent for non-fallen. */
+  subCategory?: string;
   chain: InventoryItemChain;
   tokenStandard: InventoryItemTokenStandard;
   metadataURI?: string;
@@ -94,7 +96,7 @@ export const ListingCategory = {
   n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
   nova_fallen: 'nova_fallen',
-  skale_fallen: 'skale_fallen',
+  olderfall_fallen: 'olderfall_fallen',
 } as const;
 
 export type ListingChain = typeof ListingChain[keyof typeof ListingChain];
@@ -130,6 +132,8 @@ export interface Listing {
   contractAddress: string;
   tokenId: string;
   category: ListingCategory;
+  /** For fallen items: the specific fallen subtype. null/absent for non-fallen. */
+  subCategory?: string;
   chain?: ListingChain;
   tokenStandard?: ListingTokenStandard;
   name: string;
@@ -159,7 +163,7 @@ export const ListingInputCategory = {
   n3mus_fallen: 'n3mus_fallen',
   booster: 'booster',
   nova_fallen: 'nova_fallen',
-  skale_fallen: 'skale_fallen',
+  olderfall_fallen: 'olderfall_fallen',
 } as const;
 
 export interface ListingInput {
@@ -167,6 +171,8 @@ export interface ListingInput {
   contractAddress: string;
   tokenId: string;
   category: ListingInputCategory;
+  /** For fallen items: the specific fallen subtype. */
+  subCategory?: string;
   name: string;
   description?: string;
   image: string;

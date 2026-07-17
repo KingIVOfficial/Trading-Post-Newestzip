@@ -7,7 +7,8 @@ export const listingsTable = pgTable("listings", {
   sellerWallet: text("seller_wallet").notNull(),
   contractAddress: text("contract_address").notNull(),
   tokenId: text("token_id").notNull(),
-  category: text("category").notNull(), // elf_fallen | vamp_fallen | armor | weapon | moonbeam_fallen | n3mus_fallen | booster | nova_fallen | skale_fallen
+  category: text("category").notNull(), // elf_fallen | vamp_fallen | armor | weapon | moonbeam_fallen | n3mus_fallen | booster | nova_fallen | olderfall_fallen
+  subCategory: text("sub_category"), // for fallen items: the specific fallen subtype; null for non-fallen
   name: text("name").notNull(),
   description: text("description"),
   image: text("image").notNull(),

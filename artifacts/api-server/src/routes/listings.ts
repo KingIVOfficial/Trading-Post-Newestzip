@@ -29,6 +29,8 @@ function serializeListing(row: typeof listingsTable.$inferSelect) {
     ...row,
     chain: contractInfo?.chain ?? "unknown",
     tokenStandard: contractInfo?.standard ?? "ERC721",
+    // subCategory: prefer DB value (set at listing-creation time), fall back to registry
+    subCategory: row.subCategory ?? contractInfo?.subCategory ?? null,
     attributes: row.attributes ? (JSON.parse(row.attributes) as unknown[]) : [],
     createdAt: row.createdAt.toISOString(),
   };
@@ -87,6 +89,7 @@ router.post("/", async (req: Request, res: Response) => {
         contractAddress: input.contractAddress,
         tokenId: input.tokenId,
         category: input.category,
+        subCategory: input.subCategory ?? null,
         name: input.name,
         description: input.description ?? null,
         image: input.image,

@@ -63,6 +63,8 @@ export type TokenStandard = "ERC721" | "ERC1155";
 
 export interface ContractConfig {
   category: ItemCategory;
+  /** For fallen items: the specific fallen subtype (mirrors category). null/absent for non-fallen. */
+  subCategory?: ItemCategory;
   standard: TokenStandard;
   chain: ChainId;
 }
@@ -74,11 +76,13 @@ export const CONTRACT_REGISTRY: Record<string, ContractConfig> = {
   // ── Polygon ────────────────────────────────────────────────────────────────
   "0x918da69d9abde0a93906c9f64d821193e9731c1f": {
     category: "elf_fallen",
+    subCategory: "elf_fallen",
     standard: "ERC721",
     chain: "polygon",
   },
   "0x4c605d861f86038ec42dd5863e9cede5a181550e": {
     category: "vamp_fallen",
+    subCategory: "vamp_fallen",
     standard: "ERC721",
     chain: "polygon",
   },
@@ -96,11 +100,13 @@ export const CONTRACT_REGISTRY: Record<string, ContractConfig> = {
   // ── Moonbeam ───────────────────────────────────────────────────────────────
   "0x502042347a577732704b8a16570d808ebbbb58d6": {
     category: "moonbeam_fallen",
+    subCategory: "moonbeam_fallen",
     standard: "ERC721",
     chain: "moonbeam",
   },
   "0x23ef7410de229c0de688cff3af0a1e9ec615275e": {
     category: "n3mus_fallen",
+    subCategory: "n3mus_fallen",
     standard: "ERC721",
     chain: "moonbeam",
   },
@@ -113,14 +119,16 @@ export const CONTRACT_REGISTRY: Record<string, ContractConfig> = {
   // ── Arbitrum Nova ──────────────────────────────────────────────────────────
   "0xf7237dd1abb9d0dde32f070a5cd0673d0005b430": {
     category: "nova_fallen",
+    subCategory: "nova_fallen",
     standard: "ERC721",
     chain: "arbitrum_nova",
   },
 
   // ── SKALE Nebula Gaming ────────────────────────────────────────────────────
-  // Collection name on-chain: "Olderfall Fallens" — category reflects that.
+  // Collection name on-chain: "Olderfall Fallens"
   "0x866fd3556a2c714af32945a0c69a7c6f70fe25be": {
     category: "olderfall_fallen",
+    subCategory: "olderfall_fallen",
     standard: "ERC721",
     chain: "skale",
   },
