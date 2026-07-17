@@ -51,10 +51,18 @@ export function CreateFromInventoryModal({ open, onOpenChange, defaultTradeMode 
   const { data: novaDirect }     = useFallenDirect('nova',     walletAddress, open);
   const { data: skaleDirect }    = useFallenDirect('skale',    walletAddress, open);
 
-  // Merge all items, deduplicating by contractAddress+tokenId.
+  // Build full inventory: weapons + armor + boosters from main buckets,
+  // then merge and deduplicate fallens from main + all 6 direct routes.
   const inventory = useMemo<InventoryItem[]>(() => {
-    const base: InventoryItem[] = mainInventory ?? [];
-    const extra: InventoryItem[] = [
+    const nonFallens: InventoryItem[] = [
+      ...(mainInventory?.weapons  ?? []),
+      ...(mainInventory?.armor    ?? []),
+      ...(mainInventory?.boosters ?? []),
+    ];
+
+    // Fallen merge: main bucket first, then direct routes to fill in gaps.
+    const allFallens: InventoryItem[] = [
+      ...(mainInventory?.fallens  ?? []),
       ...(elfDirect?.items      ?? []),
       ...(vampDirect?.items     ?? []),
       ...(moonbeamDirect?.items ?? []),
@@ -62,9 +70,11 @@ export function CreateFromInventoryModal({ open, onOpenChange, defaultTradeMode 
       ...(novaDirect?.items     ?? []),
       ...(skaleDirect?.items    ?? []),
     ];
-    const seen = new Set(base.map(i => `${i.contractAddress}-${i.tokenId}`));
-    const deduped = extra.filter(i => !seen.has(`${i.contractAddress}-${i.tokenId}`));
-    return [...base, ...deduped];
+    const fallenDedup = new Map<string, InventoryItem>();
+    allFallens.forEach(i => fallenDedup.set(`${i.contractAddress}-${i.tokenId}`, i));
+    const mergedFallens = Array.from(fallenDedup.values());
+
+    return [...nonFallens, ...mergedFallens];
   }, [mainInventory, elfDirect, vampDirect, moonbeamDirect, n3musDirect, novaDirect, skaleDirect]);
 
   const isLoading = mainLoading;

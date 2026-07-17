@@ -39,7 +39,7 @@ export default function Inventory() {
     if (!walletAddress) setLocation('/');
   }, [walletAddress, setLocation]);
 
-  // Main inventory — all chains via Etherscan + RPC event scan.
+  // Main inventory — all chains via Etherscan + RPC event scan, bucketed by category.
   const { data: mainInventory, isLoading: mainLoading } = useGetInventory(
     { wallet: walletAddress || '' },
     { query: { enabled: !!walletAddress, queryKey: getGetInventoryQueryKey({ wallet: walletAddress || '' }) } }
@@ -54,12 +54,17 @@ export default function Inventory() {
   const { data: novaDirect,     isLoading: novaLoading }     = useFallenDirect('nova',     walletAddress, !!walletAddress);
   const { data: skaleDirect,    isLoading: skaleLoading }    = useFallenDirect('skale',    walletAddress, !!walletAddress);
 
+  // The four base buckets from the main inventory response.
+  const weaponsList  = mainInventory?.weapons  ?? [];
+  const armorList    = mainInventory?.armor    ?? [];
+  const boostersList = mainInventory?.boosters ?? [];
+
   // Merge all fallen items, deduplicating by contractAddress+tokenId.
   // Main inventory fallens come first so their data takes precedence; direct
   // pulls fill in any gaps (items not yet indexed by Etherscan).
   const mergedFallens = useMemo<InventoryItem[]>(() => {
     const all: InventoryItem[] = [
-      ...(mainInventory?.filter(i => i.category === 'fallen') ?? []),
+      ...(mainInventory?.fallens   ?? []),
       ...(elfDirect?.items      ?? []),
       ...(vampDirect?.items     ?? []),
       ...(moonbeamDirect?.items ?? []),
@@ -79,14 +84,21 @@ export default function Inventory() {
   // Determine which items to show based on the URL slug.
   let filteredInventory: InventoryItem[];
   if (!slug) {
-    // No filter: non-fallen from main + all merged fallens
-    const nonFallens = mainInventory?.filter(i => i.category !== 'fallen') ?? [];
-    filteredInventory = [...nonFallens, ...mergedFallens];
+    filteredInventory = [...weaponsList, ...armorList, ...boostersList, ...mergedFallens];
   } else if (slug === 'fallens') {
     filteredInventory = mergedFallens;
+  } else if (slug === 'weapons') {
+    filteredInventory = weaponsList;
+  } else if (slug === 'armor') {
+    filteredInventory = armorList;
+  } else if (slug === 'boosters') {
+    filteredInventory = boostersList;
   } else {
+    // Generic fallback: filter the full merged set by category slug.
     const validCategories = getCategoriesForSlug(slug);
-    filteredInventory = (mainInventory ?? []).filter(i => validCategories.includes(i.category));
+    filteredInventory = [...weaponsList, ...armorList, ...boostersList, ...mergedFallens].filter(
+      i => validCategories.includes(i.category)
+    );
   }
 
   return (

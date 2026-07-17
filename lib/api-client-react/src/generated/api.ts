@@ -24,6 +24,7 @@ import type {
   GetListingsParams,
   GetOffersParams,
   HealthStatus,
+  InventoryBucket,
   InventoryItem,
   Listing,
   ListingCancelInput,
@@ -307,9 +308,9 @@ export const getGetInventoryUrl = (params: GetInventoryParams,) => {
 /**
  * @summary Fetch on-chain inventory for a wallet
  */
-export const getInventory = async (params: GetInventoryParams, options?: RequestInit): Promise<InventoryItem[]> => {
+export const getInventory = async (params: GetInventoryParams, options?: RequestInit): Promise<InventoryBucket> => {
 
-  return customFetch<InventoryItem[]>(getGetInventoryUrl(params),
+  return customFetch<InventoryBucket>(getGetInventoryUrl(params),
   {
     ...options,
     method: 'GET'

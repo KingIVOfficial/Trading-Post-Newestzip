@@ -226,6 +226,14 @@ export interface OfferAcceptInput {
   sellerWallet: string;
 }
 
+/** Bucketed inventory response — one array per top-level category. */
+export interface InventoryBucket {
+  weapons:  InventoryItem[];
+  armor:    InventoryItem[];
+  boosters: InventoryItem[];
+  fallens:  InventoryItem[];
+}
+
 export type GetInventoryParams = {
 wallet: string;
 category?: string;

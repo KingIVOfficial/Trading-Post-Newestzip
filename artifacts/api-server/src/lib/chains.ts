@@ -69,6 +69,12 @@ export interface ContractConfig {
   subCategory?: FallenSubCategory;
   standard: TokenStandard;
   chain: ChainId;
+  /**
+   * Per-contract override for whether to use the Etherscan indexer.
+   * When set, overrides the chain-level `useIndexer` setting.
+   * Set to false to force RPC Transfer-event scanning for this contract.
+   */
+  useIndexer?: boolean;
 }
 
 // ─── Contract registry ────────────────────────────────────────────────────────
@@ -92,6 +98,10 @@ export const CONTRACT_REGISTRY: Record<string, ContractConfig> = {
     category: "armor",
     standard: "ERC721",
     chain: "polygon",
+    // Override: use RPC Transfer-event scan so armor loads without an Etherscan
+    // API key. The chain-level default is useIndexer:true for Polygon, but this
+    // contract's ERC-721 transfer history is small enough to scan via RPC.
+    useIndexer: false,
   },
   "0x96fc7d0d7d1b39eeefec13f8fcc351d1bc3bdd51": {
     category: "weapon",

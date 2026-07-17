@@ -1,0 +1,120 @@
+You are updating the current Olderfall Exchange codebase.
+
+Current state (do NOT undo this):
+
+- item.category is correctly one of: "weapon" | "armor" | "booster" | "fallen"
+- item.subCategory is correctly one of:
+  "moonbeam_fallen" | "nova_fallen" | "n3mus_fallen" | "elf_fallen" | "vamp_fallen" | "olderfall_fallen"
+- All 6 direct ERC721Enumerable Fallen routes exist and WORK:
+  /api/inventory/elf-direct/:wallet
+  /api/inventory/vamp-direct/:wallet
+  /api/inventory/moonbeam-direct/:wallet
+  /api/inventory/n3mus-direct/:wallet
+  /api/inventory/nova-direct/:wallet
+  /api/inventory/skale-direct/:wallet (and /skale-fallens/ alias)
+- Inventory.tsx and the listing picker modal already:
+  - call all 6 direct routes
+  - merge Fallens from all chains
+  - dedupe by contractAddress + tokenId
+- Marketplace / Trading Post separation via listingType is correct.
+- Modal padding fix (pb-8) is correct.
+
+DO NOT REMOVE OR CHANGE ANY OF THE ABOVE.
+
+The ONLY thing broken now:
+
+- Only Fallens show in inventory.
+- Weapons / armor / boosters are missing from the UI.
+
+Your job is to restore full inventory (weapons, armor, boosters) while keeping the Fallen system exactly as it is.
+
+====================================================
+1. BACKEND INVENTORY ROUTE — ENSURE NON-FALLEN ITEMS STILL RETURN
+====================================================
+
+In api-server/src/routes/inventory.ts:
+
+- Confirm that the main inventory route still:
+  - scans all relevant contracts (weapons, armor, boosters, fallens)
+  - builds items with:
+    - item.category = "weapon" | "armor" | "booster" | "fallen"
+    - item.subCategory only for fallen types
+- If the route was refactored to focus only on Fallens, RESTORE the previous logic for:
+  - weapons
+  - armor
+  - boosters
+- The final JSON response MUST include:
+  {
+    weapons: Item[]
+    armor: Item[]
+    boosters: Item[]
+    fallens: Item[]
+  }
+- Do NOT remove or change the direct Fallen routes; they are additive.
+
+====================================================
+2. FRONTEND INVENTORY PAGE — RENDER ALL CATEGORIES
+====================================================
+
+In src/pages/Inventory.tsx (or equivalent):
+
+- Ensure the component still reads:
+  - inventory.weapons
+  - inventory.armor
+  - inventory.boosters
+  - inventory.fallens (now enhanced by direct routes)
+- The mergedFallens logic MUST remain as-is (using all 6 direct routes + base fallens, deduped).
+- DO NOT replace the entire inventory with only mergedFallens.
+- Instead:
+  - weaponsList = inventory.weapons ?? []
+  - armorList = inventory.armor ?? []
+  - boostersList = inventory.boosters ?? []
+  - fallensList = mergedFallens
+- All four lists must be rendered in the UI (tabs, sections, or filters), not just Fallens.
+
+====================================================
+3. LISTING PICKER MODAL — USE FULL INVENTORY
+====================================================
+
+In the listing picker modal component:
+
+- Ensure the item source for selectable inventory includes:
+  - weapons
+  - armor
+  - boosters
+  - mergedFallens
+- If the modal currently only uses mergedFallens or inventory.fallens, restore the previous behavior where:
+  - category filters show weapons/armor/boosters/fallens
+  - the underlying data comes from the same four lists as Inventory.tsx.
+
+====================================================
+4. TYPE / ZOD CONSISTENCY CHECK
+====================================================
+
+In src/api-zod/generated and any Item types:
+
+- Confirm that Item still supports:
+  - category: "weapon" | "armor" | "booster" | "fallen"
+  - subCategory is optional and only used for fallen variants.
+- Confirm that the inventory response type still includes:
+  - weapons: Item[]
+  - armor: Item[]
+  - boosters: Item[]
+  - fallens: Item[]
+
+====================================================
+5. FINAL VERIFICATION
+====================================================
+
+After changes:
+
+- Inventory page shows:
+  - weapons
+  - armor
+  - boosters
+  - all 6-chain Fallens (including SKALE) via mergedFallens.
+- Listing picker modal can select items from all four categories.
+- Fallen behavior (direct routes, merge, dedupe, SKALE as olderfall_fallen) remains exactly as it is now.
+- No TypeScript or Zod errors.
+
+END OF PROMPT.

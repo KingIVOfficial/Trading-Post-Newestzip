@@ -68,7 +68,12 @@ export const GetInventoryResponseItem = zod.object({
   "quantity": zod.number(),
   "locked": zod.boolean().optional()
 })
-export const GetInventoryResponse = zod.array(GetInventoryResponseItem)
+export const GetInventoryResponse = zod.object({
+  weapons:  zod.array(GetInventoryResponseItem),
+  armor:    zod.array(GetInventoryResponseItem),
+  boosters: zod.array(GetInventoryResponseItem),
+  fallens:  zod.array(GetInventoryResponseItem),
+})
 
 
 /**

@@ -429,7 +429,9 @@ router.get("/", async (req: Request, res: Response) => {
 
         // ── ERC-721 ────────────────────────────────────────────────────────
         if (config.standard === "ERC721") {
-          const tokenIds = chain.useIndexer
+          // Per-contract useIndexer overrides the chain-level default.
+          const useIndexer = config.useIndexer !== undefined ? config.useIndexer : chain.useIndexer;
+          const tokenIds = useIndexer
             ? await fetchERC721ViaEtherscan(
                 wallet,
                 contractAddress,
@@ -498,7 +500,16 @@ router.get("/", async (req: Request, res: Response) => {
     ),
   );
 
-  res.json(items);
+  // Bucket items by top-level category so the client can consume them
+  // directly without re-filtering a flat array.
+  const bucketed = {
+    weapons:  (items as { category: string }[]).filter(i => i.category === "weapon"),
+    armor:    (items as { category: string }[]).filter(i => i.category === "armor"),
+    boosters: (items as { category: string }[]).filter(i => i.category === "booster"),
+    fallens:  (items as { category: string }[]).filter(i => i.category === "fallen"),
+  };
+
+  res.json(bucketed);
 });
 
 export default router;
