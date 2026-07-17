@@ -29,11 +29,16 @@ export default function TradingPost() {
 
   if (!walletAddress) return null;
 
-  let filteredListings = listings;
-  if (listings && slug) {
+  // Client-side filter: only show trade listings (belt-and-suspenders on top of
+  // the server-side openForTrade=true filter, using the derived listingType field).
+  let filteredListings = listings?.filter(l => (l as any).listingType === 'trade' || l.openForTrade);
+  if (filteredListings && slug) {
     const validCategories = getCategoriesForSlug(slug);
     if (validCategories.length > 0) {
-      filteredListings = listings.filter(item => validCategories.includes(item.category));
+      filteredListings = filteredListings.filter(item =>
+        validCategories.includes(item.category) ||
+        validCategories.includes((item as any).subCategory)
+      );
     }
   }
 

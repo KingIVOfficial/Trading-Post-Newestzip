@@ -13,15 +13,18 @@ export function formatAddress(address: string | undefined) {
 // ─── Category display helpers ─────────────────────────────────────────────────
 
 export const CATEGORY_LABELS: Record<string, string> = {
+  // Top-level categories
+  fallen:          'Fallen',
+  armor:           'Armor',
+  weapon:          'Weapon',
+  booster:         'Booster',
+  // Fallen subtypes — used for badge labels and display
   elf_fallen:      'Elf Fallen',
   vamp_fallen:     'Vamp Fallen',
   moonbeam_fallen: 'Moonbeam Fallen',
   n3mus_fallen:    'N3mus Fallen',
   nova_fallen:     'Nova Fallen',
   olderfall_fallen: 'Olderfall Fallen',
-  armor:           'Armor',
-  weapon:          'Weapon',
-  booster:         'Booster',
 };
 
 export function categoryLabel(category: string | undefined): string {
@@ -31,7 +34,8 @@ export function categoryLabel(category: string | undefined): string {
 
 export function getCategoriesForSlug(slug: string): string[] {
   switch (slug) {
-    case 'fallens': return ['elf_fallen', 'vamp_fallen', 'moonbeam_fallen', 'n3mus_fallen', 'nova_fallen', 'olderfall_fallen'];
+    // All fallens share the top-level category "fallen" — subCategory carries the subtype
+    case 'fallens': return ['fallen'];
     case 'armor': return ['armor'];
     case 'weapons': return ['weapon'];
     case 'boosters': return ['booster'];

@@ -1,0 +1,231 @@
+You are repairing the Olderfall Exchange project in ONE PASS.
+
+This fix applies to the imported ZIP version currently running on Replit.
+
+Your job is to restore full functionality across:
+
+- Backend inventory loader
+- Fallen normalization
+- SKALE → Olderfall Fallen mapping
+- Category + subCategory system
+- Zod schemas
+- Listing serializer
+- Marketplace vs Trading Post separation
+- Modal off-screen fix
+- Direct contract pull pivot for ALL Fallen chains
+
+====================================================
+1. BACKEND — RESTORE INVENTORY ROUTE (CRITICAL)
+====================================================
+
+In api-server/src/routes/inventory.ts:
+
+Fix buildItem() so it ALWAYS returns:
+
+item.category = "weapon" | "armor" | "booster" | "fallen"
+item.subCategory = one of:
+  "moonbeam_fallen"
+  "nova_fallen"
+  "n3mus_fallen"
+  "elf_fallen"
+  "vamp_fallen"
+  "olderfall_fallen"   // SKALE Fallen
+
+NEVER assign category = subCategory.
+
+Normalize metadata:
+
+- tokenId = String(tokenId)
+- attributes[i].value = String(...)
+- attributes[i].trait_type = String(...)
+- hp, strength, agility, spirit, dateCreation = String(...)
+
+SKALE Fallen normalization:
+
+metadata.category = "fallen"
+metadata.subCategory = "olderfall_fallen"
+metadata.collection = "Olderfall Fallens"
+metadata.edition = "Skale Edition"
+
+====================================================
+2. BACKEND — DIRECT CONTRACT PULL FOR ALL FALLEN CHAINS
+====================================================
+
+Add routes:
+
+GET /api/inventory/moonbeam-direct/:wallet
+GET /api/inventory/skale-direct/:wallet
+GET /api/inventory/nova-direct/:wallet
+GET /api/inventory/n3mus-direct/:wallet
+GET /api/inventory/elf-direct/:wallet
+GET /api/inventory/vamp-direct/:wallet
+
+Each route:
+
+1. Use ethers.JsonRpcProvider with correct RPC.
+2. Use Fallen contract address + ABI:
+   balanceOf(owner)
+   tokenOfOwnerByIndex(owner, index)
+   tokenURI(tokenId)
+3. Fetch metadata JSON.
+4. Normalize metadata exactly like buildItem().
+5. Return { items }.
+
+====================================================
+3. BACKEND — LISTING SERIALIZER FIX
+====================================================
+
+In listings.ts:
+
+Marketplace listing:
+  listingType = "market"
+  isTrade = false
+  price required
+
+Trading Post listing:
+  listingType = "trade"
+  isTrade = true
+  price = null
+  tradeItems required
+
+Serializer MUST include:
+- category
+- subCategory
+- image
+- attributes (stringified)
+- contractAddress
+- tokenId
+
+====================================================
+4. FRONTEND — ZOD + TYPES FIX
+====================================================
+
+In src/api-zod/generated/api.ts:
+
+category enum MUST be:
+  "weapon" | "armor" | "booster" | "fallen"
+
+subCategory enum MUST include:
+  "moonbeam_fallen"
+  "nova_fallen"
+  "n3mus_fallen"
+  "elf_fallen"
+  "vamp_fallen"
+  "olderfall_fallen"
+
+Remove ANY "skale_fallen" references.
+
+====================================================
+5. FRONTEND — INVENTORY MERGE FIX
+====================================================
+
+In Inventory.tsx:
+
+Add queries:
+
+moonbeamDirect
+skaleDirect
+novaDirect
+n3musDirect
+elfDirect
+vampDirect
+
+Merge:
+
+const mergedFallens = useMemo(() => {
+  const all = [
+    ...(inventory?.fallens ?? []),
+    ...(moonbeamDirect?.items ?? []),
+    ...(skaleDirect?.items ?? []),
+    ...(novaDirect?.items ?? []),
+    ...(n3musDirect?.items ?? []),
+    ...(elfDirect?.items ?? []),
+    ...(vampDirect?.items ?? [])
+  ];
+
+  const dedup = new Map();
+  all.forEach(item => {
+    const key = `${item.contractAddress}-${item.tokenId}`;
+    dedup.set(key, item);
+  });
+
+  return Array.from(dedup.values());
+}, [
+  inventory,
+  moonbeamDirect,
+  skaleDirect,
+  novaDirect,
+  n3musDirect,
+  elfDirect,
+  vampDirect
+]);
+
+Use mergedFallens instead of inventory.fallens.
+
+====================================================
+6. FRONTEND — CATEGORY LABELS + BADGES
+====================================================
+
+In src/utils.ts:
+
+olderfall_fallen → "Olderfall Fallen"
+
+In src/components/badge.tsx:
+
+Add badge variant for olderfall_fallen (teal).
+
+====================================================
+7. FRONTEND — FIX LISTING MODAL OFF-SCREEN
+====================================================
+
+In CreateListingModal.tsx:
+
+Modal container MUST have:
+
+style={{
+  maxHeight: "90vh",
+  overflowY: "auto",
+  paddingBottom: "2rem"
+}}
+
+Modal wrapper:
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+Modal content:
+  height: auto;
+  maxHeight: "90vh";
+  overflowY: "auto";
+  margin: auto;
+
+Remove fixed pixel heights.
+
+====================================================
+8. MARKETPLACE VS TRADING POST
+====================================================
+
+Marketplace:
+  listings.filter(l => l.listingType === "market")
+
+Trading Post:
+  listings.filter(l => l.listingType === "trade")
+
+====================================================
+9. FINAL CHECKS
+====================================================
+
+After applying all changes:
+
+- Inventory loads correctly
+- Fallen load correctly from ALL chains
+- SKALE Fallen appear as Olderfall Fallen
+- Marketplace shows only market listings
+- Trading Post shows only trade listings
+- Listing modal fields are visible
+- No Zod errors
+- No category mismatches
+- No inventory collapse
+- Direct contract pull works for all players
+
+END OF PROMPT.

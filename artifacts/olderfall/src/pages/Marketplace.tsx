@@ -33,11 +33,16 @@ export default function Marketplace() {
 
   if (!walletAddress) return null;
 
-  let filteredListings = listings;
-  if (listings && slug) {
+  // Client-side filter: only show market listings (belt-and-suspenders on top of
+  // the server-side openForTrade=false filter, using the derived listingType field).
+  let filteredListings = listings?.filter(l => (l as any).listingType === 'market' || !l.openForTrade);
+  if (filteredListings && slug) {
     const validCategories = getCategoriesForSlug(slug);
     if (validCategories.length > 0) {
-      filteredListings = listings.filter(item => validCategories.includes(item.category));
+      filteredListings = filteredListings.filter(item =>
+        validCategories.includes(item.category) ||
+        validCategories.includes((item as any).subCategory)
+      );
     }
   }
 

@@ -18,6 +18,21 @@ interface CreateFromInventoryModalProps {
   defaultTradeMode?: boolean;
 }
 
+type DirectResult = { items: InventoryItem[] };
+
+function useFallenDirect(slug: string, wallet: string | null, enabled: boolean) {
+  return useQuery<DirectResult>({
+    queryKey: [`picker-${slug}-direct`, wallet],
+    enabled: !!wallet && enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const resp = await fetch(`${API_BASE}/api/inventory/${slug}-direct/${wallet}`);
+      if (!resp.ok) return { items: [] };
+      return resp.json() as Promise<DirectResult>;
+    },
+  });
+}
+
 export function CreateFromInventoryModal({ open, onOpenChange, defaultTradeMode = false }: CreateFromInventoryModalProps) {
   const { walletAddress } = useWallet();
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
@@ -27,28 +42,32 @@ export function CreateFromInventoryModal({ open, onOpenChange, defaultTradeMode 
     { query: { enabled: !!walletAddress && open, queryKey: getGetInventoryQueryKey({ wallet: walletAddress || '' }) } }
   );
 
-  // Dedicated SKALE Fallen route — fetched separately so SKALE items always
-  // appear in the picker even when the main RPC scan is slow or fails.
-  const { data: skaleFallensData, isLoading: skaleLoading } = useQuery({
-    queryKey: ['skale-fallens-picker', walletAddress],
-    enabled: !!walletAddress && open,
-    queryFn: async () => {
-      const resp = await fetch(`${API_BASE}/api/inventory/skale-fallens/${walletAddress}`);
-      if (!resp.ok) return { items: [] as InventoryItem[] };
-      return resp.json() as Promise<{ items: InventoryItem[] }>;
-    },
-  });
+  // Direct pulls for every fallen chain — ensures SKALE and other fallens appear
+  // in the picker even when the main RPC scan is slow or Etherscan is unavailable.
+  const { data: elfDirect }      = useFallenDirect('elf',      walletAddress, open);
+  const { data: vampDirect }     = useFallenDirect('vamp',     walletAddress, open);
+  const { data: moonbeamDirect } = useFallenDirect('moonbeam', walletAddress, open);
+  const { data: n3musDirect }    = useFallenDirect('n3mus',    walletAddress, open);
+  const { data: novaDirect }     = useFallenDirect('nova',     walletAddress, open);
+  const { data: skaleDirect }    = useFallenDirect('skale',    walletAddress, open);
 
-  // Merge SKALE fallens into the main list, deduplicating by contractAddress+tokenId.
+  // Merge all items, deduplicating by contractAddress+tokenId.
   const inventory = useMemo<InventoryItem[]>(() => {
     const base: InventoryItem[] = mainInventory ?? [];
-    const extra: InventoryItem[] = skaleFallensData?.items ?? [];
+    const extra: InventoryItem[] = [
+      ...(elfDirect?.items      ?? []),
+      ...(vampDirect?.items     ?? []),
+      ...(moonbeamDirect?.items ?? []),
+      ...(n3musDirect?.items    ?? []),
+      ...(novaDirect?.items     ?? []),
+      ...(skaleDirect?.items    ?? []),
+    ];
     const seen = new Set(base.map(i => `${i.contractAddress}-${i.tokenId}`));
     const deduped = extra.filter(i => !seen.has(`${i.contractAddress}-${i.tokenId}`));
     return [...base, ...deduped];
-  }, [mainInventory, skaleFallensData]);
+  }, [mainInventory, elfDirect, vampDirect, moonbeamDirect, n3musDirect, novaDirect, skaleDirect]);
 
-  const isLoading = mainLoading || skaleLoading;
+  const isLoading = mainLoading;
 
   const handleClose = () => {
     onOpenChange(false);
@@ -79,7 +98,7 @@ export function CreateFromInventoryModal({ open, onOpenChange, defaultTradeMode 
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
               {inventory.map(item => (
-                <Card 
+                <Card
                   key={`${item.contractAddress}-${item.tokenId}`}
                   className={`overflow-hidden cursor-pointer transition-colors ${item.locked ? 'opacity-50 grayscale cursor-not-allowed' : 'hover:border-primary/50'}`}
                   onClick={() => {
@@ -87,10 +106,10 @@ export function CreateFromInventoryModal({ open, onOpenChange, defaultTradeMode 
                   }}
                 >
                   <div className="aspect-square bg-muted relative">
-                    <img 
-                      src={item.image} 
-                      alt={item.name} 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
                       onError={(e) => { (e.target as HTMLImageElement).src = 'https://placehold.co/400x400/1a1a1a/daa520?text=Relic'; }}
                     />
                     {item.locked && (
@@ -113,9 +132,9 @@ export function CreateFromInventoryModal({ open, onOpenChange, defaultTradeMode 
       </Dialog>
 
       {selectedItem && (
-        <CreateListingModal 
-          item={selectedItem} 
-          open={!!selectedItem} 
+        <CreateListingModal
+          item={selectedItem}
+          open={!!selectedItem}
           onOpenChange={(isOpen) => {
             if (!isOpen) {
               setSelectedItem(null);

@@ -15,56 +15,78 @@ import { Button } from '@/components/ui/button';
 // Base URL for manual fetches — mirrors the setBaseUrl() call in main.tsx.
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
+type DirectResult = { items: InventoryItem[] };
+
+function useFallenDirect(slug: string, wallet: string | null, enabled: boolean) {
+  return useQuery<DirectResult>({
+    queryKey: [`${slug}-direct`, wallet],
+    enabled: !!wallet && enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const resp = await fetch(`${API_BASE}/api/inventory/${slug}-direct/${wallet}`);
+      if (!resp.ok) return { items: [] };
+      return resp.json() as Promise<DirectResult>;
+    },
+  });
+}
+
 export default function Inventory() {
   const { walletAddress } = useWallet();
   const [, setLocation] = useLocation();
   const { category: slug } = useParams<{ category?: string }>();
 
   useEffect(() => {
-    if (!walletAddress) {
-      setLocation('/');
-    }
+    if (!walletAddress) setLocation('/');
   }, [walletAddress, setLocation]);
 
-  // Main inventory (all chains except SKALE, which may or may not come through
-  // here depending on whether the shared provider has connected yet).
+  // Main inventory — all chains via Etherscan + RPC event scan.
   const { data: mainInventory, isLoading: mainLoading } = useGetInventory(
     { wallet: walletAddress || '' },
     { query: { enabled: !!walletAddress, queryKey: getGetInventoryQueryKey({ wallet: walletAddress || '' }) } }
   );
 
-  // Dedicated SKALE Fallen route — always fetched separately for resilience.
-  // Results are merged with deduplication so items never appear twice even if
-  // the main route already returned them (after the RPC URL fix).
-  const { data: skaleFallensData, isLoading: skaleLoading } = useQuery({
-    queryKey: ['skale-fallens', walletAddress],
-    enabled: !!walletAddress,
-    queryFn: async () => {
-      const resp = await fetch(`${API_BASE}/api/inventory/skale-fallens/${walletAddress}`);
-      if (!resp.ok) return { items: [] as InventoryItem[] };
-      return resp.json() as Promise<{ items: InventoryItem[] }>;
-    },
-  });
+  // Direct contract pull for every fallen chain — resilience fallback that
+  // works without an Etherscan API key and catches enumerable-only contracts.
+  const { data: elfDirect,      isLoading: elfLoading }      = useFallenDirect('elf',      walletAddress, !!walletAddress);
+  const { data: vampDirect,     isLoading: vampLoading }     = useFallenDirect('vamp',     walletAddress, !!walletAddress);
+  const { data: moonbeamDirect, isLoading: moonbeamLoading } = useFallenDirect('moonbeam', walletAddress, !!walletAddress);
+  const { data: n3musDirect,    isLoading: n3musLoading }    = useFallenDirect('n3mus',    walletAddress, !!walletAddress);
+  const { data: novaDirect,     isLoading: novaLoading }     = useFallenDirect('nova',     walletAddress, !!walletAddress);
+  const { data: skaleDirect,    isLoading: skaleLoading }    = useFallenDirect('skale',    walletAddress, !!walletAddress);
 
-  // Merge SKALE fallens into the main list, deduplicating by contractAddress+tokenId.
-  const inventory = useMemo<InventoryItem[]>(() => {
-    const base: InventoryItem[] = mainInventory ?? [];
-    const extra: InventoryItem[] = skaleFallensData?.items ?? [];
-    const seen = new Set(base.map(i => `${i.contractAddress}-${i.tokenId}`));
-    const deduped = extra.filter(i => !seen.has(`${i.contractAddress}-${i.tokenId}`));
-    return [...base, ...deduped];
-  }, [mainInventory, skaleFallensData]);
+  // Merge all fallen items, deduplicating by contractAddress+tokenId.
+  // Main inventory fallens come first so their data takes precedence; direct
+  // pulls fill in any gaps (items not yet indexed by Etherscan).
+  const mergedFallens = useMemo<InventoryItem[]>(() => {
+    const all: InventoryItem[] = [
+      ...(mainInventory?.filter(i => i.category === 'fallen') ?? []),
+      ...(elfDirect?.items      ?? []),
+      ...(vampDirect?.items     ?? []),
+      ...(moonbeamDirect?.items ?? []),
+      ...(n3musDirect?.items    ?? []),
+      ...(novaDirect?.items     ?? []),
+      ...(skaleDirect?.items    ?? []),
+    ];
+    const dedup = new Map<string, InventoryItem>();
+    all.forEach(item => dedup.set(`${item.contractAddress}-${item.tokenId}`, item));
+    return Array.from(dedup.values());
+  }, [mainInventory, elfDirect, vampDirect, moonbeamDirect, n3musDirect, novaDirect, skaleDirect]);
 
-  const isLoading = mainLoading || skaleLoading;
+  const isLoading = mainLoading || elfLoading || vampLoading || moonbeamLoading || n3musLoading || novaLoading || skaleLoading;
 
   if (!walletAddress) return null;
 
-  let filteredInventory: InventoryItem[] = inventory;
-  if (slug) {
+  // Determine which items to show based on the URL slug.
+  let filteredInventory: InventoryItem[];
+  if (!slug) {
+    // No filter: non-fallen from main + all merged fallens
+    const nonFallens = mainInventory?.filter(i => i.category !== 'fallen') ?? [];
+    filteredInventory = [...nonFallens, ...mergedFallens];
+  } else if (slug === 'fallens') {
+    filteredInventory = mergedFallens;
+  } else {
     const validCategories = getCategoriesForSlug(slug);
-    if (validCategories.length > 0) {
-      filteredInventory = inventory.filter(item => validCategories.includes(item.category));
-    }
+    filteredInventory = (mainInventory ?? []).filter(i => validCategories.includes(i.category));
   }
 
   return (
@@ -101,18 +123,21 @@ export default function Inventory() {
           {filteredInventory.map((item) => (
             <Card key={`${item.contractAddress}-${item.tokenId}`} className="flex flex-col overflow-hidden group hover:border-primary/50 transition-colors bg-card">
               <div className="relative aspect-square overflow-hidden bg-muted">
-                <img 
-                  src={item.image} 
-                  alt={item.name} 
+                <img
+                  src={item.image}
+                  alt={item.name}
                   className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500 ease-in-out"
                   onError={(e) => {
                     const target = e.target as HTMLImageElement;
                     target.src = 'https://placehold.co/400x400/1a1a1a/daa520?text=Relic';
                   }}
                 />
-                
+
                 <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
-                  <Badge variant={((item as any).subCategory || item.category) as any} className="shadow-lg backdrop-blur-md bg-background/80 border-border">
+                  <Badge
+                    variant={((item as any).subCategory || item.category) as any}
+                    className="shadow-lg backdrop-blur-md bg-background/80 border-border"
+                  >
                     {categoryLabel((item as any).subCategory || item.category)}
                   </Badge>
                   {item.chain && (
@@ -136,7 +161,7 @@ export default function Inventory() {
                     </Tooltip>
                   </div>
                 )}
-                
+
                 <div className="absolute bottom-2 left-2 px-2 py-1 bg-background/80 backdrop-blur-md rounded-sm text-xs font-mono border border-border">
                   x{item.quantity}
                 </div>

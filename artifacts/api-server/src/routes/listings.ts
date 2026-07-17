@@ -31,6 +31,9 @@ function serializeListing(row: typeof listingsTable.$inferSelect) {
     tokenStandard: contractInfo?.standard ?? "ERC721",
     // subCategory: prefer DB value (set at listing-creation time), fall back to registry
     subCategory: row.subCategory ?? contractInfo?.subCategory ?? null,
+    // listingType/isTrade: derived from openForTrade for Marketplace vs Trading Post separation
+    listingType: row.openForTrade ? "trade" : "market",
+    isTrade: row.openForTrade,
     attributes: row.attributes ? (JSON.parse(row.attributes) as unknown[]) : [],
     createdAt: row.createdAt.toISOString(),
   };

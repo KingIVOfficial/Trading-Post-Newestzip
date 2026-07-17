@@ -165,7 +165,7 @@ export function CreateListingModal({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto pb-8">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {defaultTradeMode

@@ -38,15 +38,10 @@ export type InventoryItemCategory = typeof InventoryItemCategory[keyof typeof In
 
 
 export const InventoryItemCategory = {
-  elf_fallen: 'elf_fallen',
-  vamp_fallen: 'vamp_fallen',
-  armor: 'armor',
   weapon: 'weapon',
-  moonbeam_fallen: 'moonbeam_fallen',
-  n3mus_fallen: 'n3mus_fallen',
+  armor: 'armor',
   booster: 'booster',
-  nova_fallen: 'nova_fallen',
-  olderfall_fallen: 'olderfall_fallen',
+  fallen: 'fallen',
 } as const;
 
 export type InventoryItemChain = typeof InventoryItemChain[keyof typeof InventoryItemChain];
@@ -88,15 +83,10 @@ export type ListingCategory = typeof ListingCategory[keyof typeof ListingCategor
 
 
 export const ListingCategory = {
-  elf_fallen: 'elf_fallen',
-  vamp_fallen: 'vamp_fallen',
-  armor: 'armor',
   weapon: 'weapon',
-  moonbeam_fallen: 'moonbeam_fallen',
-  n3mus_fallen: 'n3mus_fallen',
+  armor: 'armor',
   booster: 'booster',
-  nova_fallen: 'nova_fallen',
-  olderfall_fallen: 'olderfall_fallen',
+  fallen: 'fallen',
 } as const;
 
 export type ListingChain = typeof ListingChain[keyof typeof ListingChain];
@@ -134,6 +124,9 @@ export interface Listing {
   category: ListingCategory;
   /** For fallen items: the specific fallen subtype. null/absent for non-fallen. */
   subCategory?: string;
+  /** "market" for Marketplace listings, "trade" for Trading Post listings. */
+  listingType?: 'market' | 'trade';
+  isTrade?: boolean;
   chain?: ListingChain;
   tokenStandard?: ListingTokenStandard;
   name: string;
@@ -155,15 +148,10 @@ export type ListingInputCategory = typeof ListingInputCategory[keyof typeof List
 
 
 export const ListingInputCategory = {
-  elf_fallen: 'elf_fallen',
-  vamp_fallen: 'vamp_fallen',
-  armor: 'armor',
   weapon: 'weapon',
-  moonbeam_fallen: 'moonbeam_fallen',
-  n3mus_fallen: 'n3mus_fallen',
+  armor: 'armor',
   booster: 'booster',
-  nova_fallen: 'nova_fallen',
-  olderfall_fallen: 'olderfall_fallen',
+  fallen: 'fallen',
 } as const;
 
 export interface ListingInput {

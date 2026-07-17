@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { ethers } from "ethers";
 import { GetInventoryQueryParams } from "@workspace/api-zod";
-import { CHAINS, CONTRACT_REGISTRY, getProvider } from "../lib/chains";
+import { CHAINS, CONTRACT_REGISTRY, getProvider, type ChainId } from "../lib/chains";
 
 const router = Router();
 
@@ -16,22 +16,25 @@ const ERC721_ABI = [
   "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
 ];
 
+// ERC-721 Enumerable — used by direct-pull routes (balanceOf + tokenOfOwnerByIndex).
+const ERC721_ENUM_ABI = [
+  "function balanceOf(address owner) view returns (uint256)",
+  "function tokenOfOwnerByIndex(address owner, uint256 index) view returns (uint256)",
+  "function tokenURI(uint256 tokenId) view returns (string)",
+];
+
 const ERC1155_ABI = [
   "function uri(uint256 tokenId) view returns (string)",
 ];
 
 // ─── Etherscan rate limiter ───────────────────────────────────────────────────
-// The Etherscan API plan allows 3 requests/sec. With 8 concurrent contract
-// queries all firing at once, most fail with "Max calls per sec rate limit
-// reached".  This simple promise-chain serializer gates every Etherscan call
-// so they start at most one per 400 ms (~2.5/sec), staying safely under the
-// limit without requiring a true token-bucket.
+// The Etherscan API plan allows 3 requests/sec. Gate every Etherscan call to
+// start at most one per 400 ms (~2.5/sec), staying safely under the limit.
 
 let _etherscanChain: Promise<void> = Promise.resolve();
 
 function withEtherscanRateLimit<T>(fn: () => Promise<T>): Promise<T> {
   const result = _etherscanChain.then(() => fn());
-  // Advance the shared chain by 400 ms after each call begins (success or fail).
   _etherscanChain = result.then(
     () => new Promise<void>((r) => setTimeout(r, 400)),
     () => new Promise<void>((r) => setTimeout(r, 400)),
@@ -41,11 +44,6 @@ function withEtherscanRateLimit<T>(fn: () => Promise<T>): Promise<T> {
 
 // ─── Etherscan API v2 helpers ─────────────────────────────────────────────────
 
-/**
- * Fetch ERC-721 token IDs currently owned by `wallet` for a given contract.
- * Uses Etherscan API v2 transfer history; the last transfer per tokenId
- * determines current ownership.
- */
 async function fetchERC721ViaEtherscan(
   wallet: string,
   contractAddress: string,
@@ -73,8 +71,6 @@ async function fetchERC721ViaEtherscan(
 
       if (data.status !== "1" || !Array.isArray(data.result)) return [];
 
-      // The result is sorted ascending; the last entry per tokenId is the
-      // authoritative owner record.
       const lastTo = new Map<string, string>();
       for (const tx of data.result) {
         lastTo.set(tx.tokenID, tx.to.toLowerCase());
@@ -90,10 +86,6 @@ async function fetchERC721ViaEtherscan(
   });
 }
 
-/**
- * Fetch ERC-1155 token balances for `wallet` via Etherscan API v2.
- * Computes net balance = Σ(received) − Σ(sent) per tokenId.
- */
 async function fetchERC1155ViaEtherscan(
   wallet: string,
   contractAddress: string,
@@ -145,13 +137,8 @@ async function fetchERC1155ViaEtherscan(
   });
 }
 
-// ─── RPC-only ERC-721 helper (SKALE, Arbitrum Nova) ──────────────────────────
+// ─── RPC-only ERC-721 helper (Transfer events) ────────────────────────────────
 
-/**
- * Used for chains without Etherscan v2 support (SKALE, Arbitrum Nova).
- *   1. Query all Transfer(*, wallet, *) events on-chain.
- *   2. Verify current ownership via ownerOf() to exclude transferred tokens.
- */
 async function fetchERC721ViaRpc(
   wallet: string,
   contractAddress: string,
@@ -187,11 +174,6 @@ async function fetchERC721ViaRpc(
 
 // ─── Metadata helper ──────────────────────────────────────────────────────────
 
-/**
- * Fetch and parse JSON metadata from a URI.
- * Handles IPFS gateway rewriting. Returns {} on any failure so callers
- * can fall back to placeholder values.
- */
 async function fetchMeta(uri: string): Promise<Record<string, unknown>> {
   try {
     const url = uri.startsWith("ipfs://")
@@ -205,86 +187,223 @@ async function fetchMeta(uri: string): Promise<Record<string, unknown>> {
   }
 }
 
-// ─── SKALE Fallens dedicated route ───────────────────────────────────────────
-// GET /inventory/skale-fallens/:wallet
-//
-// Additive route — only queries the SKALE Fallen contract.
-// Normalises metadata to the canonical fallen shape so the frontend can merge
-// results with the main inventory without Zod errors on listing creation.
+// ─── Item serializer ──────────────────────────────────────────────────────────
 
-const SKALE_FALLEN_CONTRACT = "0x866fd3556a2c714af32945a0c69a7c6f70fe25be";
+/**
+ * Normalizes raw NFT metadata into a consistent inventory item.
+ *
+ * category is ALWAYS the top-level value: "weapon" | "armor" | "booster" | "fallen".
+ * subCategory carries the specific fallen subtype for fallen items (e.g. "elf_fallen"),
+ * and is null for non-fallen items.
+ */
+function buildItem(
+  contractAddress: string,
+  tokenId: string,
+  config: { category: string; subCategory?: string; chain: string; standard: string },
+  meta: Record<string, unknown>,
+  quantity: number,
+  metadataURI: string,
+) {
+  const rawAttrs = meta.attributes as unknown[] | undefined;
+  const attributes = (rawAttrs ?? [])
+    .filter((a) => a && typeof a === "object")
+    .map((a) => {
+      const attr = a as Record<string, unknown>;
+      return {
+        trait_type: String(attr.trait_type ?? attr.key ?? ""),
+        value: String(attr.value ?? ""),
+      };
+    });
 
-router.get("/skale-fallens/:wallet", async (req: Request, res: Response) => {
-  const wallet = req.params["wallet"] as string;
-  if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) {
-    res.status(400).json({ error: "Invalid wallet address" });
-    return;
-  }
+  // When subCategory is set (fallen item), emit top-level category "fallen".
+  // For non-fallen (weapon/armor/booster) config.subCategory is absent, so
+  // category passes through unchanged.
+  const topCategory = config.subCategory ? "fallen" : config.category;
 
+  return {
+    contractAddress,
+    tokenId: String(tokenId),
+    category: topCategory,
+    subCategory: config.subCategory ?? null,
+    chain: config.chain,
+    tokenStandard: config.standard,
+    metadataURI,
+    name: (meta.name as string | undefined) ?? `Token #${tokenId}`,
+    description: (meta.description as string | undefined) ?? "",
+    image:
+      (meta.image as string | undefined) ??
+      "https://placehold.co/400x400/1a1a1a/daa520?text=Relic",
+    attributes,
+    quantity,
+  };
+}
+
+// ─── Direct Fallen route helper ───────────────────────────────────────────────
+// Uses ERC-721 Enumerable (balanceOf + tokenOfOwnerByIndex) for a reliable
+// direct contract pull without needing an Etherscan API key.
+
+interface FallenDirectConfig {
+  contractAddress: string;
+  chain: ChainId;
+  subCategory: string;
+  collection: string;
+  placeholderText: string;
+}
+
+async function fetchFallenDirect(
+  wallet: string,
+  config: FallenDirectConfig,
+): Promise<unknown[]> {
+  const provider = getProvider(config.chain);
+  const contract = new ethers.Contract(config.contractAddress, ERC721_ENUM_ABI, provider);
+
+  let balance: bigint;
   try {
-    const provider = getProvider("skale");
-    const tokenIds = await fetchERC721ViaRpc(wallet, SKALE_FALLEN_CONTRACT, provider);
-
-    const contract = new ethers.Contract(SKALE_FALLEN_CONTRACT, ERC721_ABI, provider);
-    const items: unknown[] = [];
-
-    await Promise.allSettled(
-      tokenIds.map(async (tokenId) => {
-        try {
-          const rawUri: string = await contract.tokenURI(BigInt(tokenId));
-
-          let meta: Record<string, unknown> = {};
-          if (rawUri.startsWith("data:application/json;base64,")) {
-            const json = Buffer.from(rawUri.split(",")[1], "base64").toString("utf8");
-            meta = JSON.parse(json) as Record<string, unknown>;
-          } else {
-            meta = await fetchMeta(rawUri);
-          }
-
-          // Normalise attributes — coerce all values to strings.
-          const rawAttrs = meta.attributes as unknown[] | undefined;
-          const attributes = (rawAttrs ?? [])
-            .filter((a) => a && typeof a === "object")
-            .map((a) => {
-              const attr = a as Record<string, unknown>;
-              return {
-                trait_type: String(attr.trait_type ?? attr.key ?? ""),
-                value: String(attr.value ?? ""),
-              };
-            });
-
-          items.push({
-            contractAddress: SKALE_FALLEN_CONTRACT,
-            tokenId: String(tokenId),
-            category: "olderfall_fallen",
-            subCategory: "olderfall_fallen",
-            collection: "Olderfall Fallens",
-            chain: "skale",
-            tokenStandard: "ERC721",
-            metadataURI: rawUri,
-            edition: "Skale Edition",
-            name: (meta.name as string | undefined) ?? `Fallen #${tokenId}`,
-            description: (meta.description as string | undefined) ?? "",
-            image:
-              (meta.image as string | undefined) ??
-              "https://placehold.co/400x400/1a1a1a/daa520?text=SKALE+Fallen",
-            attributes,
-            quantity: 1,
-          });
-        } catch {
-          // Metadata unavailable — skip rather than surface a broken entry.
-        }
-      }),
-    );
-
-    res.json({ items });
+    balance = BigInt(await contract.balanceOf(wallet));
   } catch {
-    // Provider or event-scan failure — return empty rather than 500.
-    res.json({ items: [] });
+    return [];
   }
-});
 
-// ─── Route ────────────────────────────────────────────────────────────────────
+  if (balance === 0n) return [];
+
+  const items: unknown[] = [];
+  const indices = Array.from({ length: Number(balance) }, (_, i) => BigInt(i));
+
+  await Promise.allSettled(
+    indices.map(async (index) => {
+      try {
+        const tokenId: bigint = await contract.tokenOfOwnerByIndex(wallet, index);
+        const tokenIdStr = tokenId.toString();
+        const rawUri: string = await contract.tokenURI(tokenId);
+
+        let meta: Record<string, unknown> = {};
+        if (rawUri.startsWith("data:application/json;base64,")) {
+          const json = Buffer.from(rawUri.split(",")[1], "base64").toString("utf8");
+          meta = JSON.parse(json) as Record<string, unknown>;
+        } else {
+          meta = await fetchMeta(rawUri);
+        }
+
+        const rawAttrs = meta.attributes as unknown[] | undefined;
+        const attributes = (rawAttrs ?? [])
+          .filter((a) => a && typeof a === "object")
+          .map((a) => {
+            const attr = a as Record<string, unknown>;
+            return {
+              trait_type: String(attr.trait_type ?? attr.key ?? ""),
+              value: String(attr.value ?? ""),
+            };
+          });
+
+        items.push({
+          contractAddress: config.contractAddress,
+          tokenId: tokenIdStr,
+          category: "fallen",
+          subCategory: config.subCategory,
+          collection: config.collection,
+          chain: config.chain,
+          tokenStandard: "ERC721",
+          metadataURI: rawUri,
+          name: (meta.name as string | undefined) ?? `Fallen #${tokenIdStr}`,
+          description: (meta.description as string | undefined) ?? "",
+          image:
+            (meta.image as string | undefined) ??
+            `https://placehold.co/400x400/1a1a1a/daa520?text=${config.placeholderText}`,
+          attributes,
+          quantity: 1,
+        });
+      } catch {
+        // Skip tokens that fail to resolve.
+      }
+    }),
+  );
+
+  return items;
+}
+
+// ─── Direct Fallen route factory ──────────────────────────────────────────────
+
+function makeFallenDirectRoute(config: FallenDirectConfig) {
+  return async (req: Request, res: Response) => {
+    const wallet = req.params["wallet"] as string;
+    if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) {
+      res.status(400).json({ error: "Invalid wallet address" });
+      return;
+    }
+    try {
+      const items = await fetchFallenDirect(wallet, config);
+      res.json({ items });
+    } catch {
+      res.json({ items: [] });
+    }
+  };
+}
+
+// ─── Fallen contract configs ──────────────────────────────────────────────────
+
+const ELF_CONFIG: FallenDirectConfig = {
+  contractAddress: "0x918da69d9abde0a93906c9f64d821193e9731c1f",
+  chain: "polygon",
+  subCategory: "elf_fallen",
+  collection: "Elf Fallens",
+  placeholderText: "Elf+Fallen",
+};
+
+const VAMP_CONFIG: FallenDirectConfig = {
+  contractAddress: "0x4c605d861f86038ec42dd5863e9cede5a181550e",
+  chain: "polygon",
+  subCategory: "vamp_fallen",
+  collection: "Vamp Fallens",
+  placeholderText: "Vamp+Fallen",
+};
+
+const MOONBEAM_CONFIG: FallenDirectConfig = {
+  contractAddress: "0x502042347a577732704b8a16570d808ebbbb58d6",
+  chain: "moonbeam",
+  subCategory: "moonbeam_fallen",
+  collection: "Moonbeam Fallens",
+  placeholderText: "Moonbeam+Fallen",
+};
+
+const N3MUS_CONFIG: FallenDirectConfig = {
+  contractAddress: "0x23ef7410de229c0de688cff3af0a1e9ec615275e",
+  chain: "moonbeam",
+  subCategory: "n3mus_fallen",
+  collection: "N3mus Fallens",
+  placeholderText: "N3mus+Fallen",
+};
+
+const NOVA_CONFIG: FallenDirectConfig = {
+  contractAddress: "0xf7237dd1abb9d0dde32f070a5cd0673d0005b430",
+  chain: "arbitrum_nova",
+  subCategory: "nova_fallen",
+  collection: "Nova Fallens",
+  placeholderText: "Nova+Fallen",
+};
+
+const SKALE_CONFIG: FallenDirectConfig = {
+  contractAddress: "0x866fd3556a2c714af32945a0c69a7c6f70fe25be",
+  chain: "skale",
+  subCategory: "olderfall_fallen",
+  collection: "Olderfall Fallens",
+  placeholderText: "Olderfall+Fallen",
+};
+
+// ─── Direct Fallen routes ─────────────────────────────────────────────────────
+// Each route pulls directly from the contract using ERC-721 Enumerable,
+// bypassing Etherscan. Useful as a resilience fallback and for wallets that
+// have not indexed transfers yet.
+
+router.get("/elf-direct/:wallet", makeFallenDirectRoute(ELF_CONFIG));
+router.get("/vamp-direct/:wallet", makeFallenDirectRoute(VAMP_CONFIG));
+router.get("/moonbeam-direct/:wallet", makeFallenDirectRoute(MOONBEAM_CONFIG));
+router.get("/n3mus-direct/:wallet", makeFallenDirectRoute(N3MUS_CONFIG));
+router.get("/nova-direct/:wallet", makeFallenDirectRoute(NOVA_CONFIG));
+router.get("/skale-direct/:wallet", makeFallenDirectRoute(SKALE_CONFIG));
+// Backward-compat alias kept so any cached frontend requests still work.
+router.get("/skale-fallens/:wallet", makeFallenDirectRoute(SKALE_CONFIG));
+
+// ─── Main inventory route ─────────────────────────────────────────────────────
 
 router.get("/", async (req: Request, res: Response) => {
   const parsed = GetInventoryQueryParams.safeParse(req.query);
@@ -328,7 +447,6 @@ router.get("/", async (req: Request, res: Response) => {
               try {
                 const rawUri: string = await contract.tokenURI(BigInt(tokenId));
 
-                // Handle base64-encoded data URIs (no external fetch needed)
                 if (rawUri.startsWith("data:application/json;base64,")) {
                   const json = Buffer.from(
                     rawUri.split(",")[1],
@@ -342,7 +460,7 @@ router.get("/", async (req: Request, res: Response) => {
                 const meta = await fetchMeta(rawUri);
                 items.push(buildItem(contractAddress, tokenId, config, meta, 1, rawUri));
               } catch {
-                // Metadata unavailable — skip token rather than surfacing a broken entry.
+                // Metadata unavailable — skip token.
               }
             }),
           );
@@ -350,7 +468,6 @@ router.get("/", async (req: Request, res: Response) => {
 
         // ── ERC-1155 ───────────────────────────────────────────────────────
         else {
-          // ERC-1155 only exists on indexer-backed chains (Polygon, Moonbeam).
           const balances = await fetchERC1155ViaEtherscan(
             wallet,
             contractAddress,
@@ -366,7 +483,6 @@ router.get("/", async (req: Request, res: Response) => {
             balances.map(async ({ tokenId, balance }) => {
               try {
                 let rawUri: string = await contract.uri(BigInt(tokenId));
-                // ERC-1155 URIs may contain {id} placeholder (EIP-1155 §metadata)
                 rawUri = rawUri.replace("{id}", tokenId.padStart(64, "0"));
                 const meta = await fetchMeta(rawUri);
                 items.push(
@@ -384,58 +500,5 @@ router.get("/", async (req: Request, res: Response) => {
 
   res.json(items);
 });
-
-// ─── Item serializer ──────────────────────────────────────────────────────────
-
-/**
- * Normalizes raw NFT metadata into a consistent inventory item.
- *
- * Key normalizations applied:
- * - attributes[].value is always coerced to string (NFT metadata often returns
- *   numbers for HP, strength, etc.; leaving them numeric causes Zod to reject
- *   the item when the frontend tries to create a listing from it).
- * - image falls back to a placeholder if missing.
- * - Handles both {trait_type, value} (OpenSea standard) and {key, value}
- *   attribute shapes.
- */
-function buildItem(
-  contractAddress: string,
-  tokenId: string,
-  config: { category: string; subCategory?: string; chain: string; standard: string },
-  meta: Record<string, unknown>,
-  quantity: number,
-  metadataURI: string,
-) {
-  // Normalize attributes — ensure every value is a string so downstream
-  // Zod validators (CreateListingBody) never reject the item.
-  const rawAttrs = meta.attributes as unknown[] | undefined;
-  const attributes = (rawAttrs ?? [])
-    .filter((a) => a && typeof a === "object")
-    .map((a) => {
-      const attr = a as Record<string, unknown>;
-      return {
-        trait_type: String(attr.trait_type ?? attr.key ?? ""),
-        value: String(attr.value ?? ""),
-      };
-    });
-
-  return {
-    contractAddress,
-    tokenId,
-    category: config.category,
-    // subCategory is present for fallen items; null for non-fallen (weapon/armor/booster).
-    subCategory: config.subCategory ?? null,
-    chain: config.chain,
-    tokenStandard: config.standard,
-    metadataURI,
-    name: (meta.name as string | undefined) ?? `Token #${tokenId}`,
-    description: (meta.description as string | undefined) ?? "",
-    image:
-      (meta.image as string | undefined) ??
-      "https://placehold.co/400x400/1a1a1a/daa520?text=Relic",
-    attributes,
-    quantity,
-  };
-}
 
 export default router;
