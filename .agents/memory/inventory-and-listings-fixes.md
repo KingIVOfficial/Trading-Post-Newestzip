@@ -1,42 +1,44 @@
 ---
-name: Inventory and Listings Root Cause Fixes
-description: Confirmed root causes and fixes for weapons/armor/fallens not loading, ghost listings, and Marketplace/Trading Post cross-contamination.
+name: Inventory and listings fixes
+description: Root causes and resolutions for category system, cross-contamination, and inventory loading
 ---
 
-## Root causes found and fixed (2026-07-15)
+## Category system (as of July 2026)
 
-### 1. Etherscan rate limit (3/sec) broken by 8 concurrent calls
-- CONTRACT_REGISTRY has 8 indexer-backed contracts; all fired simultaneously via Promise.allSettled
-- Etherscan plan allows 3 req/sec; concurrent calls get "Max calls per sec rate limit reached" → status "0" → silently return []
-- **Fix**: promise-chain serializer in `inventory.ts` (`withEtherscanRateLimit`) gates each call 400ms apart (~2.5/sec)
+- `item.category` is ALWAYS the top-level value: `"weapon" | "armor" | "booster" | "fallen"`
+- `item.subCategory` carries the specific fallen type: `"elf_fallen" | "vamp_fallen" | "moonbeam_fallen" | "n3mus_fallen" | "nova_fallen" | "olderfall_fallen"`
+- Non-fallen items (weapon/armor/booster) have `subCategory: null`
+- Badge variant and label use `subCategory || category` so fallen subtypes still show their specific color/name
+- `getCategoriesForSlug('fallens')` returns `['fallen']` — matches on top-level category
 
-### 2. Polygon RPC dead (polygon-rpc.com → 401)
-- Used for on-chain tokenURI()/uri() calls after Etherscan token ID lookup
-- **Fix**: switched to `https://polygon-bor-rpc.publicnode.com` in `chains.ts`
+**Why:** The spec required top-level category for uniform filtering; subCategory provides the fine-grained display data.
 
-### 3. Arbitrum Nova not in Etherscan v2 chainlist
-- chainId 42170 returns "Missing or unsupported chainid parameter"
-- **Fix**: set `useIndexer: false` in chains.ts for arbitrum_nova; routes to RPC event scanning (same path as SKALE)
+## Inventory loading — direct contract routes
 
-### 4. SKALE RPC dead (green-giddy-ghost 404)
-- No working public replacement found; gracefully returns [] via try/catch in fetchERC721ViaRpc
-- Function renamed from fetchSkaleERC721 → fetchERC721ViaRpc (generic for all non-indexer chains)
+Six ERC-721 Enumerable direct-pull routes exist as resilience fallbacks:
+- `/api/inventory/elf-direct/:wallet` (Polygon, elf_fallen)
+- `/api/inventory/vamp-direct/:wallet` (Polygon, vamp_fallen)
+- `/api/inventory/moonbeam-direct/:wallet` (Moonbeam, moonbeam_fallen)
+- `/api/inventory/n3mus-direct/:wallet` (Moonbeam, n3mus_fallen)
+- `/api/inventory/nova-direct/:wallet` (Arbitrum Nova, nova_fallen)
+- `/api/inventory/skale-direct/:wallet` (SKALE, olderfall_fallen)
+- `/api/inventory/skale-fallens/:wallet` (backward-compat alias for skale-direct)
 
-### 5. Attribute value coercion
-- NFT metadata often has numeric values: `{"trait_type":"HP","value":6343}`
-- `CreateListingBody` Zod schema requires `value: zod.string()` → listing creation POST returns 400
-- **Fix**: `buildItem()` in inventory.ts coerces all attribute values to String() before emitting
+These use `balanceOf + tokenOfOwnerByIndex + tokenURI` (ERC721Enumerable), not Transfer events or Etherscan.
 
-### 6. Boolean coercion bug in GetListingsQueryParams
-- `zod.coerce.boolean()` converts string "false" → Boolean("false") → `true`
-- GET /listings?openForTrade=false parsed as openForTrade=true → Marketplace showed trade listings
-- **Fix**: `lib/api-zod/src/generated/api.ts` line 77: replaced with `zod.preprocess(v => v==='true'?true:v==='false'?false:v, zod.boolean()).optional()`
-- api-zod has no build step (exports TS source directly via `"exports":{".":"./src/index.ts"}`); edit takes effect immediately
+**Why:** Etherscan requires an API key and may not support all chains (Arbitrum Nova, SKALE). Direct enumerable pull always works.
 
-### 7. CreateListingModal locked to correct mode
-- Old modal had a toggle switch so user could accidentally create a trade listing from Marketplace or vice versa
-- **Fix**: `defaultTradeMode` prop now locks the form — two separate form schemas, one per mode, no toggle switch
+Inventory.tsx and CreateFromInventoryModal both fetch all 6 routes in parallel and deduplicate by `contractAddress-tokenId`.
 
-**Why:** Silent failures (catch blocks swallowing errors, wrong boolean parsing) made multiple categories appear missing even though the API + contracts were fine.
+## Marketplace vs Trading Post separation
 
-**How to apply:** If inventory categories go missing again — check rate limiting first (concurrent calls), then RPC liveness, then attribute value types, then Zod schema strictness.
+- API server filters by `openForTrade` query param (server-side)
+- Listing serializer adds `listingType: "market"|"trade"` and `isTrade: boolean`
+- Client filters by `listingType` as a second safety layer
+- `openForTrade: false` → marketplace, `openForTrade: true` → trading post
+
+**Why:** Belt-and-suspenders; client-side filter guards against any cached stale listings leaking across views.
+
+## CreateListingBody Zod category enum
+
+The server-side `CreateListingBody` category enum must match `['weapon', 'armor', 'booster', 'fallen']`. If you see 400 errors when creating listings from fallen items, this is the first thing to check.
