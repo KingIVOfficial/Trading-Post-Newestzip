@@ -1,0 +1,905 @@
+OLDERFALL EXCHANGE — BACKEND CORE SYSTEMS (FINAL LAUNCH PROMPT)
+
+
+
+Goal:
+
+Build a stable, non-destructive, production-ready backend for Olderfall Exchange
+
+that uses contractAddress + tokenId as the primary item identity, supports
+
+multi-chain inventory, structured trades, listings, Polygon USDC payments,
+
+rate limiting, fraud protection, and admin controls.
+
+
+
+============================================================
+
+0. GLOBAL ITEM IDENTITY + DATA MODEL
+
+============================================================
+
+
+
+Item identity:
+
+Every item in the system MUST be represented and stored using:
+
+
+
+{
+
+  contractAddress: string,
+
+  tokenId: string | number,
+
+  quantity: number,        // ERC1155 only, default 1 for ERC721
+
+  type: "fallen" | "armor" | "weapon" | "booster",
+
+  metadata: {
+
+    rarity: "common" | "rare" | "epic" | "legendary" | "any",
+
+    name: string,
+
+    image: string,
+
+    chain: "polygon" | "moonbeam" | "nova" | "skale" | string
+
+  }
+
+}
+
+
+
+Rules:
+
+- contractAddress + tokenId is the PRIMARY identity key.
+
+- quantity is only meaningful for ERC1155; for ERC721 use quantity = 1.
+
+- Category and rarity are metadata ONLY; they never drive ownership or transfers.
+
+- No duplicate items in DB with the same (contractAddress + tokenId).
+
+
+
+Core DB entities (examples, adjust to your ORM):
+
+
+
+UserSession:
+
+- id
+
+- email
+
+- walletAddress
+
+- createdAt
+
+- updatedAt
+
+
+
+InventoryItem:
+
+- id
+
+- ownerWallet
+
+- contractAddress
+
+- tokenId
+
+- quantity
+
+- type
+
+- metadata (JSON)
+
+- chain
+
+- createdAt
+
+- updatedAt
+
+
+
+Listing:
+
+- id
+
+- ownerEmail
+
+- ownerWallet
+
+- item: { contractAddress, tokenId, quantity, type }
+
+- price
+
+- feeRate
+
+- status: "active" | "locked" | "sold" | "removed" | "expired"
+
+- expiresAt
+
+- createdAt
+
+- updatedAt
+
+- history: [ { status, timestamp, note } ]
+
+
+
+Trade:
+
+- id
+
+- ownerEmail
+
+- ownerWallet
+
+- fromWallet
+
+- toWallet
+
+- itemsOffered: [ { contractAddress, tokenId, quantity, type } ]
+
+- itemsRequested: [ { contractAddress, tokenId, quantity, type } ]
+
+- status: "open" | "locked" | "completed" | "cancelled" | "removed"
+
+- createdAt
+
+- updatedAt
+
+- history: [ { status, timestamp, note } ]
+
+- simulation: { summary, itemsOffered, itemsRequested }
+
+
+
+TransactionLog:
+
+- id
+
+- listingId (nullable)
+
+- tradeId (nullable)
+
+- buyer
+
+- seller
+
+- item: { contractAddress, tokenId, quantity, type }
+
+- price
+
+- feeAmount
+
+- sellerAmount
+
+- txHash
+
+- timestamp
+
+- chain
+
+
+
+AdminAction:
+
+- id
+
+- adminEmail
+
+- type: "remove_listing" | "remove_trade" | "ban_wallet" | "ban_email"
+
+- targetListingId (nullable)
+
+- targetTradeId (nullable)
+
+- targetWallet (nullable)
+
+- targetEmail (nullable)
+
+- reason
+
+- timestamp
+
+
+
+RateLimitRecord:
+
+- id
+
+- email or walletAddress
+
+- action: "otp" | "listing" | "trade" | "inventory_refresh"
+
+- count
+
+- windowStart
+
+
+
+============================================================
+
+1. UNIFIED INVENTORY SYSTEM (ERC721 + ERC1155)
+
+============================================================
+
+
+
+A. ERC-721 Pull Engine (per contract):
+
+
+
+Use on-chain ERC-721 Enumerable ONLY:
+
+- balanceOf(wallet)
+
+- tokenOfOwnerByIndex(wallet, index)
+
+- tokenURI(tokenId)
+
+
+
+Contracts:
+
+- N3mus Fallens: 0x23ef7410de229c0de688cff3af0a1e9ec615275e
+
+- Elf Fallens: 0x918da69d9abde0a93906c9f64d821193e9731c1f
+
+- Vamp Fallens: 0x4c605d861f86038ec42dd5863e9cede5a181550e
+
+- Moonbeam Fallens: 0x502042347a577732704b8a16570d808ebbbb58d6
+
+- Nova Fallens: 0xf7237dd1abb9d0dde32f070a5cd0673d0005b430
+
+- SKALE Fallens: 0x866fd3556a2c714af32945a0c69a7c6f70fe25be
+
+- Armor (ERC721): 0x50051304a13eebf1fa62d22858e8f62fac47d91f
+
+
+
+For each ERC721 contract:
+
+1. n = balanceOf(wallet)
+
+2. For index in 0..n-1:
+
+   - tokenId = tokenOfOwnerByIndex(wallet, index)
+
+   - uri = tokenURI(tokenId)
+
+   - fetch metadata (name, image, rarity, chain)
+
+   - build item:
+
+     {
+
+       contractAddress,
+
+       tokenId,
+
+       quantity: 1,
+
+       type: "fallen" or "armor",
+
+       metadata
+
+     }
+
+
+
+B. ERC-1155 Pull Engine:
+
+
+
+Use:
+
+- balanceOf(wallet, tokenId)
+
+
+
+Contracts:
+
+- Boosters (ERC1155): 0xb789d2fdab55cf95cbdc2a1a39d7ff146355e68b
+
+- Weapons (ERC1155): 0x96fc7d0d7d1b39eeefec13f8fcc351d1bc3bdd51
+
+
+
+For each ERC1155 contract:
+
+- Maintain a TOKEN ID LIST (array of known tokenIds).
+
+- For each tokenId in list:
+
+  - quantity = balanceOf(wallet, tokenId)
+
+  - If quantity > 0:
+
+    - metadata from off-chain map or tokenURI if available
+
+    - build item:
+
+      {
+
+        contractAddress,
+
+        tokenId,
+
+        quantity,
+
+        type: "weapon" or "booster",
+
+        metadata
+
+      }
+
+
+
+C. Final Inventory Merge:
+
+
+
+After pulling all chains and contracts:
+
+
+
+const finalInventory = {
+
+  fallens: [...all721FallensMerged],
+
+  armor: [...all721Armor],
+
+  weapons: [...all1155Weapons],
+
+  boosters: [...all1155Boosters]
+
+};
+
+
+
+Rules:
+
+- Deduplicate fallens by (contractAddress + tokenId).
+
+- Store inventory in DB keyed by ownerWallet + (contractAddress + tokenId).
+
+- This inventory is the source of truth for listings and trades.
+
+
+
+============================================================
+
+2. AUTHENTICATION + OWNERSHIP (EMAIL OTP + WALLET)
+
+============================================================
+
+
+
+A. Email OTP login routes:
+
+
+
+/auth/send-otp
+
+- Input: { email }
+
+- Rate limit: max 5 OTP requests per hour per email.
+
+- Generate 6-digit OTP, store hashed OTP with expiry (e.g., 10 minutes).
+
+- Send email (mock or real).
+
+- Return success.
+
+
+
+ /auth/verify-otp
+
+- Input: { email, otp, walletAddress }
+
+- Validate rate limit.
+
+- Verify OTP against stored hash and expiry.
+
+- On success:
+
+  - Create JWT session: { email, walletAddress }
+
+  - Store session in DB (UserSession).
+
+  - Return JWT token.
+
+
+
+ /auth/me
+
+- Input: JWT in Authorization header.
+
+- Return { email, walletAddress } if valid.
+
+
+
+Session:
+
+- JWT payload: { email, walletAddress }
+
+- Used for all protected routes (inventory, listings, trades, admin).
+
+
+
+B. Ownership enforcement:
+
+
+
+For any listing or trade creation/update:
+
+- listing.ownerEmail MUST equal session.email.
+
+- listing.ownerWallet MUST equal session.walletAddress.
+
+- trade.ownerEmail MUST equal session.email.
+
+- trade.ownerWallet MUST equal session.walletAddress.
+
+- item.ownerWallet MUST equal session.walletAddress when creating listings/trades.
+
+
+
+Only the owner can:
+
+- Edit or remove their own listings.
+
+- Initiate trades from their own wallet.
+
+- Manage their own inventory.
+
+
+
+============================================================
+
+3. STRUCTURED TRADE SYSTEM (BACKEND)
+
+============================================================
+
+
+
+Trade UI inputs (from frontend):
+
+- category: "Fallens" | "Armor" | "Weapons" | "Boosters"
+
+- rarity: "common" | "rare" | "epic" | "legendary" | "any"
+
+- quantity: integer >= 1
+
+
+
+Backend responsibilities:
+
+- NO free text fields for category/rarity.
+
+- Reject invalid categories or rarities.
+
+- Reject quantity < 1.
+
+- Reject duplicate requests for the same (contractAddress + tokenId).
+
+- Reject impossible requests (user does not own enough items).
+
+
+
+Trade creation flow:
+
+1. User selects category, rarity, quantity.
+
+2. Backend resolves these into actual items using finalInventory:
+
+   - Filter inventory by type (fallen/armor/weapon/booster).
+
+   - Filter by metadata.rarity.
+
+   - Select items to satisfy quantity.
+
+3. Store trade items as:
+
+   {
+
+     contractAddress,
+
+     tokenId,
+
+     quantity,
+
+     type
+
+   }
+
+4. Save Trade with status = "open" and ownerEmail/ownerWallet from session.
+
+
+
+Trade acceptance flow:
+
+1. User clicks "Accept trade".
+
+2. Load trade by id.
+
+3. If trade.status !== "open" → reject.
+
+4. Set trade.status = "locked" and persist.
+
+5. Under lock, re-validate inventory:
+
+   - Ensure each item in itemsOffered and itemsRequested still exists
+
+     and is owned by the correct wallet (using contractAddress + tokenId).
+
+6. Perform item exchange:
+
+   - ERC721: safeTransferFrom(fromWallet, toWallet, tokenId).
+
+   - ERC1155: safeTransferFrom(fromWallet, toWallet, tokenId, quantity).
+
+   - Update DB ownership for each item using contractAddress + tokenId.
+
+7. If success:
+
+   - trade.status = "completed".
+
+   - Append history entry.
+
+8. If failure:
+
+   - trade.status = "open".
+
+   - Append history entry.
+
+
+
+Add:
+
+- Trade history: array of { status, timestamp, note }.
+
+- Trade simulation preview: pre-computed summary of what each side gains/loses.
+
+
+
+============================================================
+
+4. LISTING SYSTEM (LOCKING + EXPIRATION)
+
+============================================================
+
+
+
+Listing creation:
+
+- User selects item from finalInventory.
+
+- Backend validates ownership via contractAddress + tokenId + ownerWallet.
+
+- Store listing as:
+
+  {
+
+    ownerEmail,
+
+    ownerWallet,
+
+    item: { contractAddress, tokenId, quantity, type },
+
+    price,
+
+    feeRate,
+
+    status: "active",
+
+    expiresAt,
+
+    history: []
+
+  }
+
+
+
+Listing purchase flow:
+
+1. Buyer clicks "Buy".
+
+2. Load listing by id.
+
+3. If listing.status !== "active" → reject.
+
+4. listing.status = "locked" and persist.
+
+5. Validate:
+
+   - Seller owns item (check DB + on-chain if needed).
+
+   - Buyer is authenticated (valid JWT).
+
+   - Buyer.walletAddress !== seller.walletAddress.
+
+6. Run payment + item transfer (see Payment Engine).
+
+7. If success:
+
+   - listing.status = "sold".
+
+   - Append history entry.
+
+8. If failure:
+
+   - listing.status = "active".
+
+   - Append history entry.
+
+
+
+Listing expiration:
+
+- Cron or scheduled job:
+
+  - If now > expiresAt and status === "active":
+
+    - listing.status = "expired".
+
+    - Append history entry.
+
+
+
+Listing history:
+
+- Track status changes with timestamps and notes.
+
+
+
+============================================================
+
+5. POLYGON USDC PAYMENT ENGINE
+
+============================================================
+
+
+
+All payments use Polygon USDC.
+
+
+
+USDC contract (Polygon):
+
+- Use standard ERC20 interface.
+
+
+
+Payment handler:
+
+- Inputs: { buyer, seller, price, feeRate, ownerFeeWallet }
+
+- feeAmount = price * feeRate
+
+- sellerAmount = price - feeAmount
+
+
+
+On purchase:
+
+1. USDC.transferFrom(buyer → seller, sellerAmount)
+
+2. USDC.transferFrom(buyer → ownerFeeWallet, feeAmount)
+
+
+
+Item transfer engine (atomic requirement):
+
+- For ERC721:
+
+  - safeTransferFrom(seller, buyer, tokenId)
+
+- For ERC1155:
+
+  - safeTransferFrom(seller, buyer, tokenId, quantity)
+
+
+
+DB ownership update:
+
+- After successful on-chain transfer:
+
+  - Update InventoryItem.ownerWallet for each item using contractAddress + tokenId.
+
+  - For ERC1155, adjust quantities.
+
+
+
+Atomicity:
+
+- Use a transaction pattern:
+
+  - If any step (payment or item transfer) fails:
+
+    - Roll back DB changes.
+
+    - Restore listing/trade status to previous state ("active" or "open").
+
+
+
+Transaction logging:
+
+- On success, create TransactionLog:
+
+  {
+
+    listingId,
+
+    tradeId,
+
+    buyer,
+
+    seller,
+
+    item: { contractAddress, tokenId, quantity, type },
+
+    price,
+
+    feeAmount,
+
+    sellerAmount,
+
+    txHash,
+
+    timestamp,
+
+    chain: "polygon"
+
+  }
+
+
+
+============================================================
+
+6. RATE LIMITING + FRAUD PROTECTION
+
+============================================================
+
+
+
+Rate limits:
+
+- OTP: max 5 requests per hour per email.
+
+- Listings: max 10 new listings per hour per email/wallet.
+
+- Trades: max 10 new trades per hour per email/wallet.
+
+- Inventory refresh: max 1 request per 5 seconds per wallet.
+
+
+
+Implement:
+
+- Middleware that checks RateLimitRecord before allowing action.
+
+- Increment count and enforce windowStart.
+
+
+
+Fraud prevention:
+
+- No duplicate contractAddress + tokenId in InventoryItem for the same owner.
+
+- Identity hash:
+
+  - identityHash = sha256(contractAddress + tokenId + category)
+
+  - Use for internal fraud checks and logging.
+
+- Reject:
+
+  - Attempts to list or trade items not in the user’s inventory.
+
+  - Attempts to bypass structured category/rarity inputs.
+
+
+
+============================================================
+
+7. ADMIN TOOLS (BACKEND)
+
+============================================================
+
+
+
+Admin panel backend routes (protected by admin role):
+
+
+
+/admin/listings/remove/:id
+
+- Mark listing.status = "removed".
+
+- Log AdminAction with type "remove_listing".
+
+
+
+/admin/trades/remove/:id
+
+- Mark trade.status = "removed".
+
+- Log AdminAction with type "remove_trade".
+
+
+
+/admin/ban/wallet
+
+- Input: { walletAddress, reason }
+
+- Add wallet to banned list.
+
+- Prevent future listings/trades from this wallet.
+
+
+
+/admin/ban/email
+
+- Input: { email, reason }
+
+- Add email to banned list.
+
+- Prevent future OTP, listings, trades.
+
+
+
+/admin/logs
+
+- Return TransactionLog, AdminAction, rate limit violations.
+
+
+
+/admin/inventory/:wallet
+
+- Return inventory for given wallet (for investigation).
+
+
+
+Rules:
+
+- Admin actions must be auditable.
+
+- Admin routes require a separate admin auth mechanism (e.g., env-based or role-based).
+
+
+
+============================================================
+
+8. SECURITY + LEGALITY BASICS
+
+============================================================
+
+
+
+- Enforce HTTPS and secure JWT handling.
+
+- Never store raw OTP; store hashed OTP with expiry.
+
+- Validate all user inputs (category, rarity, quantity, price).
+
+- Ensure feeRate and ownerFeeWallet are configurable and not user-controlled.
+
+- Ensure trades and listings cannot be edited by non-owners.
+
+- Log all critical actions (payments, transfers, admin actions).
+
+- Prepare for future KYC/AML if needed by keeping logs structured.
+
+
+
+END OF BACKEND CORE SYSTEMS PROMPT
