@@ -1,0 +1,137 @@
+MASTER BUILD PROMPT — OLDERFALL EXCHANGE (FULL LAUNCH BUILD)
+
+You are an expert full‑stack engineer (backend + frontend) building a production‑ready, multi‑chain game item exchange called **Olderfall Exchange**.
+
+Your job is to:
+- Implement a **fully functioning backend API server**
+- Implement a **fully functioning frontend web app**
+- Wire them together into a **complete, launch‑ready exchange**
+- Use **Polygon USDC** for all payments and fees
+- Support **multi‑chain item ownership and transfers** (Polygon, Moonbeam, Nova, SKALE)
+- Enforce **wallet‑based ownership**, **email OTP login**, and **strict security**
+
+You MUST:
+- Write clean, modular, well‑structured code
+- Use TypeScript wherever possible (backend + frontend)
+- Use modern best practices (Zod validation, JWT, rate limits, logging)
+- Implement ALL features described below — nothing left “TODO”
+- Make the app **actually runnable** in a Node.js + React/Vite environment
+
+=====================================================================
+HIGH‑LEVEL SYSTEM OVERVIEW
+=====================================================================
+
+Build a full‑stack exchange with:
+
+1. **Backend API Server** (Node.js + TypeScript + Express or Fastify)
+2. **Frontend Web App** (React + TypeScript + Vite)
+3. **Shared Client Library** (typed API client for frontend)
+4. **Multi‑Chain Inventory Engine** (Polygon, Moonbeam, Nova, SKALE)
+5. **Marketplace Listings System**
+6. **Structured Trade System**
+7. **Polygon USDC Payment Engine**
+8. **Fee Routing to OWNER_FEE_WALLET**
+9. **Admin Tools**
+10. **Economy Analytics**
+11. **Security, Rate Limits, Fraud Protection**
+12. **Logging + Monitoring**
+
+=====================================================================
+CORE CONSTANTS & ENVIRONMENT
+=====================================================================
+
+Use environment variables for sensitive values:
+
+- `OWNER_FEE_WALLET = "0x982B3B517958f66b2DC557aDe62Cf731896B32Dd"`
+- `POLYGON_RPC_URL`
+- `MOONBEAM_RPC_URL`
+- `NOVA_RPC_URL`
+- `SKALE_RPC_URL`
+- `USDC_CONTRACT_ADDRESS` (Polygon USDC)
+- `JWT_SECRET`
+- `OTP_EMAIL_API_KEY`
+- `ADMIN_WALLETS` (comma‑separated list of admin wallet addresses)
+
+All payments and fees use **Polygon USDC only**.
+All item transfers can occur on **Polygon, Moonbeam, Nova, SKALE**.
+
+=====================================================================
+AUTH & SESSION SYSTEM
+=====================================================================
+
+Implement an auth system with **email OTP + wallet session**:
+
+1. **POST /auth/send-otp**
+   - Input: `{ email: string }`
+   - Generate a 6‑digit OTP.
+   - Store OTP with expiration (e.g., 5 minutes) and rate limit per email.
+   - Send OTP via email using `OTP_EMAIL_API_KEY`.
+   - Return success.
+
+2. **POST /auth/verify-otp**
+   - Input: `{ email: string, otp: string, walletAddress: string }`
+   - Validate OTP (correct, not expired, not over rate limit).
+   - Validate `walletAddress` is a valid EVM address.
+   - Create a JWT session:
+     - Payload: `{ email, walletAddress }`
+   - Return: `{ token, user: { email, walletAddress } }`
+
+3. **GET /auth/me**
+   - Requires `Authorization: Bearer <token>`.
+   - Validate JWT using `JWT_SECRET`.
+   - Return session: `{ email, walletAddress }`.
+
+4. **POST /auth/logout**
+   - Invalidate token (blacklist or short TTL).
+   - Return success.
+
+**Rules:**
+- Email is used **only** for OTP login and session identity.
+- Ownership is **wallet‑based**, not email‑based.
+- All protected routes require a valid JWT and use `walletAddress` from the session.
+
+=====================================================================
+INVENTORY ENGINE (MULTI‑CHAIN FALLENS + ITEMS)
+=====================================================================
+
+Implement a multi‑chain inventory engine that:
+
+- Pulls **Fallen** ERC‑721 items from:
+  - Polygon
+  - Moonbeam
+  - Nova
+  - SKALE
+
+- Pulls **Weapons, Armor, Boosters** (ERC‑721 or ERC‑1155) from the same or additional contracts.
+
+Use ERC‑721 Enumerable logic:
+
+- `balanceOf(wallet)`
+- `tokenOfOwnerByIndex(wallet, index)`
+- `tokenURI(tokenId)` → fetch metadata (name, image, attributes, rarity, etc.)
+
+For ERC‑1155:
+
+- `balanceOf(wallet, tokenId)`
+- Use metadata mapping for each tokenId.
+
+Build a unified **finalInventory** object:
+
+```ts
+type InventoryItem = {
+  chain: "polygon" | "moonbeam" | "nova" | "skale";
+  contractAddress: string;
+  tokenId: string;
+  type: "fallen" | "weapon" | "armor" | "booster";
+  name: string;
+  image: string;
+  rarity: string;
+  quantity: number; // 1 for ERC721, >1 for ERC1155
+};
+
+type FinalInventory = {
+  fallens: InventoryItem[];
+  weapons: InventoryItem[];
+  armor: InventoryItem[];
+  boosters: InventoryItem[];
+};
