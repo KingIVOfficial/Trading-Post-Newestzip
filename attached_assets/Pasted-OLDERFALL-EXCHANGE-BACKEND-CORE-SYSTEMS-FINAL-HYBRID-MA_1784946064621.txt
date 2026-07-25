@@ -1,0 +1,390 @@
+OLDERFALL EXCHANGE — BACKEND CORE SYSTEMS (FINAL HYBRID MASTER PROMPT)
+
+Goal:
+Build a stable, non-destructive, production-ready backend for Olderfall Exchange
+that uses contractAddress + tokenId as the primary item identity, supports
+multi-chain inventory, structured trades, listings, Polygon USDC payments,
+rate limiting, fraud protection, and admin controls.
+
+============================================================
+0. GLOBAL ITEM IDENTITY + DATA MODEL
+============================================================
+
+Every item MUST be represented using:
+
+{
+  contractAddress: string,
+  tokenId: string | number,
+  tokenStandard: "ERC721" | "ERC1155",
+  chain: "polygon" | "moonbeam" | "nova" | "skale" | string,
+  chainId: number,
+  ownerWallet: string,
+  quantity: number, // ERC1155 only; ERC721 = 1
+  type: "fallen" | "armor" | "weapon" | "booster",
+  metadata: {
+    rarity: "common" | "rare" | "epic" | "legendary" | "any",
+    name: string,
+    image: string
+  },
+  isLocked: boolean
+}
+
+Rules:
+- contractAddress + tokenId is the PRIMARY identity key.
+- No duplicates allowed in DB for same (contractAddress + tokenId + ownerWallet).
+- quantity only matters for ERC1155.
+- metadata never drives ownership or transfers.
+
+Core DB Entities:
+
+UserSession:
+- id, email, walletAddress, sessionId, ipAddress, userAgent
+- createdAt, updatedAt
+
+InventoryItem:
+- id, ownerWallet, contractAddress, tokenId, tokenStandard
+- quantity, type, metadata (JSON), chain, chainId
+- isLocked
+- createdAt, updatedAt
+
+Listing:
+- id, ownerEmail, ownerWallet
+- item: { contractAddress, tokenId, quantity, type }
+- price, feeRate
+- status: "active" | "locked" | "sold" | "removed" | "expired"
+- expiresAt, lockedAt, soldAt, removedAt, expiredAt
+- history: [ { status, timestamp, note } ]
+- createdAt, updatedAt
+
+Trade:
+- id, ownerEmail, ownerWallet
+- fromWallet, toWallet
+- itemsOffered: [...]
+- itemsRequested: [...]
+- status: "open" | "locked" | "completed" | "cancelled" | "removed"
+- simulation: { summary, itemsOffered, itemsRequested }
+- history: [ { status, timestamp, note } ]
+- createdAt, updatedAt
+
+TransactionLog:
+- id, listingId, tradeId
+- buyer, seller
+- item: { contractAddress, tokenId, quantity, type }
+- price, feeAmount, sellerAmount
+- txHash, timestamp, chain
+
+AdminAction:
+- id, adminEmail, type, targetListingId, targetTradeId
+- targetWallet, targetEmail, reason, timestamp
+
+RateLimitRecord:
+- id, email or walletAddress
+- action: "otp" | "listing" | "trade" | "inventory_refresh"
+- count, windowStart, lastActionAt
+
+============================================================
+1. UNIFIED INVENTORY SYSTEM (ERC721 + ERC1155)
+============================================================
+
+A. ERC721 Pull Engine:
+Use ERC721 Enumerable:
+- balanceOf(wallet)
+- tokenOfOwnerByIndex(wallet, index)
+- tokenURI(tokenId)
+
+Contracts:
+- N3mus Fallens: 0x23ef7410de229c0de688cff3af0a1e9ec615275e
+- Elf Fallens: 0x918da69d9abde0a93906c9f64d821193e9731c1f
+- Vamp Fallens: 0x4c605d861f86038ec42dd5863e9cede5a181550e
+- Moonbeam Fallens: 0x502042347a577732704b8a16570d808ebbbb58d6
+- Nova Fallens: 0xf7237dd1abb9d0dde32f070a5cd0673d0005b430
+- SKALE Fallens: 0x866fd3556a2c714af32945a0c69a7c6f70fe25be
+- Armor: 0x50051304a13eebf1fa62d22858e8f62fac47d91f
+
+Process:
+1. n = balanceOf(wallet)
+2. For each index:
+   - tokenId = tokenOfOwnerByIndex
+   - uri = tokenURI
+   - fetch metadata
+   - build item object
+
+B. ERC1155 Pull Engine:
+Use:
+- balanceOf(wallet, tokenId)
+
+Contracts:
+- Boosters: 0xb789d2fdab55cf95cbdc2a1a39d7ff146355e68b
+- Weapons: 0x96fc7d0d7d1b39eeefec13f8fcc351d1bc3bdd51
+
+Process:
+- Maintain known tokenId list
+- For each tokenId:
+  - quantity = balanceOf
+  - if quantity > 0 → build item
+
+C. Final Inventory Merge:
+finalInventory = {
+  fallens: [...],
+  armor: [...],
+  weapons: [...],
+  boosters: [...]
+}
+
+Rules:
+- Deduplicate by (contractAddress + tokenId).
+- Store inventory in DB keyed by ownerWallet + identity.
+- Inventory is the source of truth for listings/trades.
+
+============================================================
+2. AUTHENTICATION + OWNERSHIP
+============================================================
+
+A. Email OTP Login:
+
+/auth/send-otp
+- Input: { email }
+- Rate limit: 5/hr
+- Generate OTP, hash it, store with expiry
+- Send email
+- Return success
+
+/auth/verify-otp
+- Input: { email, otp, walletAddress }
+- Validate rate limit
+- Verify OTP
+- Create JWT: { email, walletAddress, sessionId }
+- Store session
+- Return token
+
+/auth/me
+- Return session info
+
+/auth/logout
+/auth/refresh-token
+/auth/revoke-session
+
+Ownership Enforcement:
+- listing.ownerEmail === session.email
+- listing.ownerWallet === session.walletAddress
+- trade.ownerEmail === session.email
+- trade.ownerWallet === session.walletAddress
+- Only owners can modify their listings/trades.
+
+============================================================
+3. STRUCTURED TRADE SYSTEM
+============================================================
+
+Trade UI Inputs:
+- category, rarity, quantity
+
+Backend Rules:
+- Reject invalid category/rarity
+- Reject quantity < 1
+- Reject duplicates
+- Reject items user doesn’t own
+
+Trade Creation:
+1. Filter inventory by type + rarity
+2. Select items to satisfy quantity
+3. Store trade with status = "open"
+
+Trade Acceptance:
+1. Load trade
+2. If not open → reject
+3. Lock trade
+4. Revalidate inventory ownership
+5. Transfer items:
+   - ERC721: safeTransferFrom
+   - ERC1155: safeTransferFrom
+6. Update DB ownership
+7. Complete or revert
+
+Trade Simulation:
+- Precompute summary of gains/losses
+
+Missing Endpoints:
+- /trades/simulate
+- /trades/preview/:id
+- /trades/cancel/:id
+- /trades/history/:id
+
+============================================================
+4. LISTING SYSTEM
+============================================================
+
+Listing Creation:
+- Validate ownership
+- Store listing with status = "active"
+
+Listing Purchase:
+1. Load listing
+2. If not active → reject
+3. Lock listing
+4. Validate seller ownership
+5. Validate buyer session
+6. Run payment + transfer
+7. Complete or revert
+
+Listing Expiration:
+- Cron job sets status = "expired"
+
+Missing Endpoints:
+- /listings/search
+- /listings/filter
+- /listings/paginate
+- /listings/history/:id
+- /listings/active
+- /listings/user/:wallet
+
+============================================================
+5. POLYGON USDC PAYMENT ENGINE
+============================================================
+
+USDC (Polygon):
+- Standard ERC20
+
+Payment Handler:
+Inputs: { buyer, seller, price, feeRate, ownerFeeWallet }
+
+feeAmount = price * feeRate
+sellerAmount = price - feeAmount
+
+Steps:
+1. USDC.transferFrom(buyer → seller, sellerAmount)
+2. USDC.transferFrom(buyer → ownerFeeWallet, feeAmount)
+
+Item Transfer:
+- ERC721: safeTransferFrom
+- ERC1155: safeTransferFrom
+
+Atomicity:
+- If any step fails → rollback
+
+TransactionLog:
+- Store all payment + transfer details
+
+Missing:
+- buyerAllowance check
+- buyerBalance check
+- feeWalletBalance check
+- simulatePayment endpoint
+
+============================================================
+6. RATE LIMITING + FRAUD PROTECTION
+============================================================
+
+Rate Limits:
+- OTP: 5/hr
+- Listings: 10/hr
+- Trades: 10/hr
+- Inventory refresh: 1 per 5 seconds
+
+Fraud Rules:
+- No duplicate items
+- identityHash = sha256(contractAddress + tokenId + category)
+- Reject:
+  - listing/trading items not owned
+  - bypassing structured inputs
+
+Missing:
+- /fraud/logs
+- /fraud/check/:wallet
+- /fraud/check/:email
+
+============================================================
+7. ADMIN TOOLS
+============================================================
+
+Admin Routes:
+/admin/listings/remove/:id
+/admin/trades/remove/:id
+/admin/ban/wallet
+/admin/ban/email
+/admin/logs
+/admin/inventory/:wallet
+
+Admin Requirements:
+- adminRole in JWT
+- adminAuth middleware
+- adminAuditLog table
+
+Missing:
+- /admin/listings/all
+- /admin/trades/all
+- /admin/users/all
+- /admin/banned
+- /admin/stats
+
+============================================================
+8. SECURITY + LEGALITY
+============================================================
+
+- Enforce HTTPS
+- Secure JWT handling
+- Never store raw OTP
+- Validate all inputs with Zod
+- feeRate + ownerFeeWallet must be server-controlled
+- Log all critical actions
+- Prepare for future KYC/AML
+- Use helmet(), cors(), rate limiting middleware
+
+============================================================
+9. REQUIRED SECRETS FOR FULL FUNCTIONALITY (ADDED)
+============================================================
+
+The backend MUST require the following secrets at initialization:
+
+JWT_SECRET                // Required for login token signing
+SESSION_SECRET            // Required for session cookies + CSRF
+INDEXER_API_KEY           // Required for Polygon inventory + metadata
+FEE_WALLET_ADDRESS        // Required for marketplace fee routing
+OTP_EMAIL_API_KEY         // Required for sending OTP emails (Resend API key)
+SUPABASE_URL              // Required for Supabase project connection
+SUPABASE_KEY              // Required for Supabase service_role access
+
+Correct values:
+
+JWT_SECRET=super_secret_jwt_key_arthur_...
+SESSION_SECRET=b7f8e3c9a1d4f2e6c0b3a9f1d7e2c4a8
+INDEXER_API_KEY=https://polygon-mainnet.g.alchemy.com/v2/alch_xrpzVGYWHuN6_x6f-NoI9
+FEE_WALLET_ADDRESS=0xYourPolygonFeeWalletHere
+OTP_EMAIL_API_KEY=re_YourResendAPIKeyHere
+SUPABASE_URL=https://qyumplqtxdbidwrypmcn.supabase.co
+SUPABASE_KEY=YourSupabaseServiceRoleKeyHere
+
+============================================================
+10. OTP EMAIL + VERIFICATION REQUIREMENTS (ADDED)
+============================================================
+
+/auth/send-otp MUST:
+- use OTP_EMAIL_API_KEY
+- send email via Resend
+- store hashed OTP in Supabase
+- enforce rate limit (5/hr)
+
+/auth/verify-otp MUST:
+- validate OTP
+- validate walletAddress
+- create JWT using JWT_SECRET
+- create session using SESSION_SECRET
+- store session in Supabase using SUPABASE_KEY
+
+If any secret is missing → OTP login MUST fail.
+
+============================================================
+11. BACKEND INITIALIZATION REQUIREMENTS (ADDED)
+============================================================
+
+At startup, the backend MUST:
+
+1. Validate all required secrets exist
+2. Connect to Supabase using SUPABASE_URL + SUPABASE_KEY
+3. Initialize OTP email engine using OTP_EMAIL_API_KEY
+4. Initialize Polygon indexer using INDEXER_API_KEY
+5. Initialize session engine using SESSION_SECRET
+6. Initialize JWT engine using JWT_SECRET
+7. Initialize fee routing using FEE_WALLET_ADDRESS
+8. Reject startup if any secret is missing
+
+END OF HYBRID MASTER PROMPT
